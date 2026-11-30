@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <RootNamespace>MguPlus</RootNamespace>
+    <AssemblyName>MGU-Plus</AssemblyName>
+    <Product>MGU Plus</Product>
+    <Company>DeathWalkeR</Company>
+    <Authors>DeathWalkeR</Authors>
+    <Copyright>Copyright (c) 2026 DeathWalkeR</Copyright>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\MguPlus.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>en;it</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\MguPlus.png" LogicalName="MguPlus.png" />
+    <EmbeddedResource Include="Assets\MguPlusHeader.png" LogicalName="MguPlusHeader.png" />
+    <EmbeddedResource Include="..\..\data\assets\*" LogicalName="assets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\sshd-always-on.sh" LogicalName="sshd-always-on.sh" />
+    <EmbeddedResource Include="..\..\locales\it.json" LogicalName="locales/it.json" />
+  </ItemGroup>
+
+</Project>

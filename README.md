@@ -1,23 +1,24 @@
-> **MGU Plus 1.4.1** - this copy is MGU Plus: an Italian, single-window GUI
-> (`gui.py`) over this tool that also installs, updates and removes
-> [mgu-store](https://github.com/robertnisipeanu/mgu-store) over the root SSH
-> access, shows the installed against the newest published versions, and works
-> over the car's Wi-Fi hotspot for the SSH-only steps; "Controlla aggiornamenti
-> GitHub" reads mgu-store's newest published versions without the car. New actions:
-> `ssh_enable.py check | store | store-restart | store-remove | coding-restore` (experimental,
-> `mgu7/coding.py`), options
-> `--gateway hotspot` and `--key <file>` (`mgu7/store.py`). mgu-store is not
-> bundled: its own installer is downloaded from its release and checked
-> against its SHA256SUMS on every run. Build: `build_exe.bat`. Guide: `LEGGIMI.txt`.
+> **MGU Plus 2.0.0** - this copy is MGU Plus: a single-window Windows program
+> (Italian / English) that does what the tool below does - debug flash, enrollment,
+> root SSH, persistence, coding backup and (experimental) restore - and also installs,
+> updates and removes [mgu-store](https://github.com/robertnisipeanu/mgu-store) over the
+> root SSH access, shows the installed against the newest published versions, and works
+> over the car's Wi-Fi hotspot for the SSH-only steps. mgu-store is not bundled: its own
+> installer is downloaded from its release and checked against its SHA256SUMS on every run.
+> Guide: `LEGGIMI.txt`.
+>
+> **2.0.0 is written in C# (.NET 8)**: one `MGU-Plus.exe` (`src/MguPlus`), no Python
+> needed; its data lives in `%LOCALAPPDATA%\MGU-Plus\data`. The Python code of MGU Plus
+> 1.4.1 (`ssh_enable.py`, `gui.py`, `mgu7/`) stays here as the reference the C# code is
+> tested against (`tests/diff_*.py`: the same inputs and the same simulated MGU, compared
+> byte for byte and line by line). Every push builds and tests on GitHub Actions
+> (`.github/workflows/build.yml`); a release is made by hand and its exe is attached by
+> `.github/workflows/release-exe.yml`. MGU Plus is also a module of HU Suite Plus.
 >
 > **Upstream tracking:** `upstream.json` records the idrive7-8-ssh-root release/commit
 > and the mgu-store installer this build follows; the daily workflow
 > `.github/workflows/upstream-check.yml` opens an issue for every new upstream version,
-> listing its commits, changed files and changed command-line parameters. Every push
-> to main builds the exe on Windows (`.github/workflows/build.yml`); a version
-> (`APP_VERSION` in gui.py) without a release yet is published as release `vX.Y.Z`
-> (pre-release while `RELEASE_NOTES.md` has `<!-- prerelease -->`), the one MGU Plus
-> checks for updates (pre-releases are announced as beta, with a warning).
+> listing its commits, changed files and changed command-line parameters.
 
 **English** | [简体中文翻译](README.zh-CN.md)
 

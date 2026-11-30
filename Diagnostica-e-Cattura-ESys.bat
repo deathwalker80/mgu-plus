@@ -42,7 +42,7 @@ if not exist "%EXE%" (
     exit /b 1
 )
 
-set "OUT=%~dp0data\diagnostica"
+set "OUT=%LOCALAPPDATA%\MGU-Plus\data\diagnostica"
 if not exist "%OUT%" mkdir "%OUT%" >nul 2>&1
 
 echo.

@@ -1,0 +1,70 @@
+name: Build and attach the exe to a release
+
+# Started by hand (Actions -> this workflow -> Run workflow). Builds MGU-Plus.exe on Windows from the
+# commit of the tag's target, checks that the version inside the exe is the tag's version, attaches the exe to the
+# release with that tag (draft or published), writes its real SHA-256 into the release notes and, if asked, publishes
+# the release as Latest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+      publish:
+        description: "Publish the release as Latest after attaching the exe"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build
+        shell: pwsh
+        run: dotnet publish src/MguPlus/MguPlus.csproj -c Release -o out
+
+      - name: Check the version inside the exe
+        shell: pwsh
+        run: |
+          $exe = "out/MGU-Plus.exe"
+          $inside = (Get-Item $exe).VersionInfo.ProductVersion
+          $wanted = $env:TAG.TrimStart('v')
+          Write-Host "ProductVersion $inside, tag $env:TAG"
+          if ($inside -ne $wanted) { throw "The exe reports $inside, the tag is $env:TAG" }
+
+      - name: Attach the exe and write its SHA-256 into the notes
+        shell: pwsh
+        run: |
+          $exe = "out/MGU-Plus.exe"
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "SHA-256 $sha"
+          gh release upload $env:TAG $exe --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "upload failed" }
+          $body = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json body --jq .body
+          if ($LASTEXITCODE -ne 0) { throw "release not readable" }
+          $text = ($body -join "`n")
+          $new = [regex]::Replace($text, 'SHA-256: `[0-9a-f]{64}`', 'SHA-256: `' + $sha + '`')
+          if ($new -eq $text -and $text -notmatch [regex]::Escape($sha)) { $new = $text.TrimEnd() + "`n`nSHA-256: ``$sha``" }
+          Set-Content -Path notes.md -Value $new -Encoding utf8NoBOM
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw "notes not updated" }
+
+      - name: Publish as Latest
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        run: |
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "publish failed" }

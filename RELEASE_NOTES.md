@@ -1,9 +1,18 @@
 <!-- prerelease -->
-## MGU Plus 1.4.1 (beta, da provare in auto)
+## MGU Plus 2.0.0 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
-**Da scaricare:** `MGU-Plus-windows-1.4.1.zip` qui sotto. Scompattalo e avvia `MGU-Plus\MGU-Plus.exe` con "Esegui come amministratore". La guida è in `LEGGIMI.txt`.
+**Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
+
+SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.0.0
+- Riscritto in C# (.NET 8): un solo `MGU-Plus.exe`, senza Python e senza cartella `_internal`. Chiavi, certificati, immagini di flash e traduzioni sono dentro il programma.
+- Stesse operazioni e stessi messaggi della 1.4.1. Prima dell'uscita il codice C# è stato confrontato con quello Python della 1.4.1: contratti di flash, chiavi di SecurityAccess, certificato di registrazione, chiavi SSH in tutti i formati, Store e codifica identici byte per byte; flash, registrazione, backup e ripristino della codifica e tutte le azioni rieseguiti contro una MGU simulata con gli stessi frame inviati e lo stesso registro (`tests/` e il workflow "Build, test and screenshots").
+- I dati ora stanno in `%LOCALAPPDATA%\MGU-Plus\data` (log, backup della codifica, chiavi SSH per auto, diagnostica, impostazioni). Se `MGU-Plus.exe` parte dalla cartella della 1.x, backup e chiavi della 1.x vengono copiati lì da soli (mai spostati, mai sovrascritti).
+- "Aggiornamenti" scarica il nuovo `MGU-Plus.exe`, ne controlla lo SHA-256 pubblicato da GitHub e la versione dentro l'exe, e riavvia il programma aggiornato. Le versioni beta (pre-release) restano segnalate con l'avviso.
+- MGU Plus è anche un modulo di HU Suite Plus.
 
 ### Novità della 1.4.1
 - Riconoscimento automatico esteso ai software più vecchi. La MGU iDrive 7 (hardware MGU18, HWEL 00005F3x) viene riconosciuta e impostata da sola per qualsiasi versione software (026, 030, ...), non più solo 030: il flash si basa sul bootloader (00003F36) e va su ogni I-Step, vecchio o nuovo. L'ID8 e gli hardware non ancora noti restano "da confermare" a mano (sul flash la variante sbagliata è pericolosa).

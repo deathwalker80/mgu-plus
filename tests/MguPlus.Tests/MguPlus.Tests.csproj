@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Differential tests: the C# MGU Plus core against the Python MGU Plus 1.4.1 (tests/diff_*.py run both). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <RootNamespace>MguPlus.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\MguPlus\Core\*.cs" />
+    <Compile Include="*.cs" />
+    <EmbeddedResource Include="..\..\locales\it.json" LogicalName="locales/it.json" />
+    <EmbeddedResource Include="..\..\sshd-always-on.sh" LogicalName="sshd-always-on.sh" />
+  </ItemGroup>
+
+</Project>

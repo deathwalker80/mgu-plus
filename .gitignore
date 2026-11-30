@@ -19,3 +19,7 @@ data/preflight/
 data/mgu-store/
 # Language chosen in the window (Italiano / English)
 data/settings.json
+# .NET build output
+bin/
+obj/
+out/
