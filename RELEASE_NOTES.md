@@ -81,6 +81,6 @@ Correzioni del ripristino della codifica dopo la prima prova su una MGU ID7 vera
 - **Applicazioni MGU:** versioni installate contro le ultime pubblicate, Installa / Aggiorna, Rimuovi Store, Riavvia MGU, Controlla aggiornamenti GitHub.
 
 ### Da sapere
-- Il flash cancella la codifica della head unit: va ripristinata (dal programma, sperimentale, oppure con BimmerCode o E-Sys) prima di installare lo Store.
+- Il flash cancella la codifica della head unit: va ripristinata (dal programma, sperimentale, oppure con E-Sys dal file `.ncd` del backup) prima di installare lo Store.
 - mgu-store non è incluso: il suo installer ufficiale viene scaricato e verificato (SHA256) a ogni installazione, quindi si installa sempre l'ultima versione.
-- Basato su [idrive7-8-ssh-root](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root) v1.3.1 (pubblico dominio) e [mgu-store](https://github.com/robertnisipeanu/mgu-store) (GPL-3.0).
+- Basato su [idrive7-8-ssh-root](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root) v1.4.0 (pubblico dominio) e [mgu-store](https://github.com/robertnisipeanu/mgu-store) (GPL-3.0).
