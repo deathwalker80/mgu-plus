@@ -208,10 +208,14 @@ class FakeMgu:
             return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 27 35')))]
         if s == 'busy-readback' and p == bytes.fromhex('22 17 2A') and n <= 3:
             return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 22 21')))]
-        if s == 'coding-mode' and p == bytes.fromhex('10 41') and not self.coding_mode:
+        if s == 'prog-refused' and p == bytes.fromhex('10 02'):
             return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 10 22')))]
-        if s == 'coding-mode' and p == bytes.fromhex('31 01 10 0D'):
-            self.coding_mode = True
+        if s == 'coding-session-refused' and p == bytes.fromhex('10 41'):
+            return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 10 22')))]
+        if s == 'finalize-refused' and p == bytes.fromhex('31 01 0F 01'):
+            return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 31 22')))]
+        if s == 'finalize-status' and p == bytes.fromhex('31 01 0F 01'):
+            return out + [(0, frame(1, dst, TESTER, bytes.fromhex('71 01 0F 01 03')))]
         if s == 'write-refused' and sid == 0x2E and ((p[1] << 8) | p[2]) == 0x3002:
             return out + [(0, frame(1, dst, TESTER, bytes.fromhex('7F 2E 33')))]
         if s == 'write-silent' and sid == 0x2E and ((p[1] << 8) | p[2]) == 0x3001 and n == 1:

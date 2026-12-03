@@ -117,7 +117,7 @@ namespace MguPlus.Tests
                     Clock = () => now,
                 };
                 RestoreResult r = Coding.Restore(client, svk, vin, backup, Assets.Raw(7), log.Add, c => Diag.ReadSvk(c), false, serial, restorer);
-                o["result"] = r.Written + "|" + r.Blocks + "|" + r.CafdAfter + "|" + r.DryRun + "|" + r.CafdSet;
+                o["result"] = r.Written + "|" + r.Blocks + "|" + r.CafdAfter + "|" + r.DryRun + "|" + r.CafdSet + "|" + r.Verified + "|" + r.DtcCleared;
             }
             catch (Exception e) when (e is HsfzError || e is CodingError)
             {

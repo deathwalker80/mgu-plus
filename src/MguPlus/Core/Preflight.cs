@@ -10,8 +10,8 @@ namespace MguPlus.Core
 {
     /// <summary>
     /// Read-only coding backup, taken before a flash (mgu7/preflight.py): DIDs 0x3000-0x3FFF read twice and
-    /// compared, the identification 0xF100-0xF1FF and the SVK, written as backup.json, coding_MGU.txt, RESTORE.txt
-    /// and SHA256SUMS. Only UDS 0x22 in the default session: no session, no SecurityAccess, no write.
+    /// compared, the identification 0xF100-0xF1FF and the SVK, written as backup.json, coding_MGU.txt, the NCD
+    /// file CAFD_*.ncd, RESTORE.txt and SHA256SUMS. Only UDS 0x22 in the default session: no session, no SecurityAccess, no write.
     /// </summary>
     public static class Preflight
     {
@@ -31,17 +31,18 @@ namespace MguPlus.Core
             + "Files\n"
             + "- coding_MGU.txt : the MGU's coding, byte for byte ({blocks} blocks, DID 0x3000-0x3FFF),\n"
             + "                   read twice and compared\n"
+            + "- {ncd_line}\n"
             + "- backup.json    : the same, plus the identification DIDs and the full SVK, as JSON\n"
-            + "- SHA256SUMS     : checksums of the two files above\n"
+            + "- SHA256SUMS     : checksums of the files above\n"
             + "\n"
             + "Restoring after a flash\n"
-            + "The flash invalidates the CAFD coding; put it back with a coding tool (E-Sys or BimmerCode):\n"
-            + "  1. Preferred: re-code HU_MGU by vehicle order (VO coding / \"code by FA\"). This rebuilds the\n"
-            + "     coding for the car as it is optioned and is the most reliable path - see issue #10, where\n"
-            + "     restoring a whole coding blob left settings resetting and VO coding fixed it, with root and\n"
-            + "     the apps surviving.\n"
-            + "  2. The byte-for-byte record above (coding_MGU.txt) is your reference to check the result\n"
-            + "     against, or to write back block by block if you code by hand.\n"
+            + "The flash invalidates the CAFD coding. Put it back with:\n"
+            + "  1. MGU Plus, Coding > Restore: writes these blocks back over ENET (coding session, M7F1 key,\n"
+            + "     finalize, VIN pairing, restart) and reads them back after the restart.\n"
+            + "  2. E-Sys (or BimmerUtility / Autel): load the .ncd file above and code HU_MGU with it. Prefer\n"
+            + "     E-Sys to BimmerCode: on some cars BimmerCode's restore does not write the full coding back\n"
+            + "     and reports no error.\n"
+            + "  3. If neither works: re-code HU_MGU by vehicle order (VO coding / \"code by FA\") with E-Sys.\n"
             + "Navigation maps are not coding (they live on a separate disk partition), so the flash does not\n"
             + "touch them. BMW Digital Key pairings and some personal settings are lost on a flash regardless.\n";
 
@@ -97,6 +98,7 @@ namespace MguPlus.Core
         {
             public string Folder { get; set; } = "";
             public bool Verified { get; set; }
+            public string? Ncd { get; set; }
         }
 
         /// <summary>Reads the coding (twice, compared), the identification and the SVK, and writes the backup.</summary>
@@ -145,15 +147,30 @@ namespace MguPlus.Core
                 sb.Append(d.Key).Append(": ").Append(d.Value).Append('\n');
             }
             File.WriteAllText(Path.Combine(folder, "coding_MGU.txt"), sb.ToString(), enc);
-            string note = RestoreNote.Replace("{vin}", v).Replace("{taken}", taken).Replace("{cafd}", cafdText).Replace("{svk}", svk.Summary()).Replace("{blocks}", coding.Count.ToString());
+            var names = new List<string> { "backup.json", "coding_MGU.txt", "RESTORE.txt" };
+            (string id, int[] version)? cafdId = Ncd.ParseCafd(cafdText);
+            string? ncdName = cafdId != null && coding.Count > 0 ? Ncd.FileName(cafdId.Value.id, cafdId.Value.version) : null;
+            string ncdLine;
+            if (ncdName != null)
+            {
+                File.WriteAllBytes(Path.Combine(folder, ncdName), Encoding.ASCII.GetBytes(Ncd.Write(cafdId!.Value.id, cafdId.Value.version, coding)));
+                names.Add(ncdName);
+                ncdLine = ncdName + " : the coding blocks 0x3000-0x303F as a BMW NCD file (E-Sys, BimmerUtility, Autel)";
+            }
+            else
+            {
+                ncdLine = "no .ncd file: the MGU reported no CAFD when the backup was taken";
+            }
+            string note = RestoreNote.Replace("{vin}", v).Replace("{taken}", taken).Replace("{cafd}", cafdText).Replace("{svk}", svk.Summary())
+                .Replace("{blocks}", coding.Count.ToString()).Replace("{ncd_line}", ncdLine);
             File.WriteAllText(Path.Combine(folder, "RESTORE.txt"), note, enc);
             var sums = new StringBuilder();
-            foreach (string name in new[] { "backup.json", "coding_MGU.txt", "RESTORE.txt" })
+            foreach (string name in names)
             {
                 sums.Append(Hash.Sha256File(Path.Combine(folder, name))).Append("  ").Append(name).Append('\n');
             }
             File.WriteAllText(Path.Combine(folder, "SHA256SUMS"), sums.ToString(), enc);
-            return new BackupResult { Folder = folder, Verified = verified };
+            return new BackupResult { Folder = folder, Verified = verified, Ncd = ncdName };
         }
 
         private static JsonObject ToJson(SortedDictionary<string, string> d)

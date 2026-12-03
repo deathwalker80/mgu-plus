@@ -452,5 +452,63 @@ namespace MguPlus.Core
             }
             return "confirmed";
         }
+
+        /// <summary>The exact tail the proven flash runs to leave programming mode (upstream b1fca08): no security unlock needed.</summary>
+        public static readonly byte[] ProgModeOff = { 0x31, 0x01, 0x0F, 0x0C, 0x00 };
+        public static readonly byte[] ProgFinish = { 0x31, 0x01, 0x10, 0x0F };
+        public static readonly byte[] EcuReset = { 0x11, 0x01 };
+
+        /// <summary>Sends one request best-effort and describes the reply. Never throws.</summary>
+        private static string RoutineStatus(EnetClient client, byte dst, byte[] req)
+        {
+            try
+            {
+                Uds? x = Hsfz.MatchResponse(client.Request(dst, req, Hsfz.PAdvanced), dst);
+                if (x == null)
+                {
+                    return "no response";
+                }
+                return x.Negative ? "7F " + x.Sid.ToString("X2") + " " + x.Nrc.ToString("X2") : "ok";
+            }
+            catch (Exception e) when (e is HsfzError || e is UdsReject)
+            {
+                return "link dropped";
+            }
+        }
+
+        /// <summary>
+        /// Leaves programming mode the way a completed flash does, so the unit reboots into the application instead of
+        /// back to the blue programming screen: 31 01 0F 0C 00, 31 01 10 0F, then 11 01 (a plain reset alone leaves the
+        /// programming-active state set). Every step is best-effort. Returns prog_mode_off, finish and reset.
+        /// </summary>
+        public static Dictionary<string, string> ExitProgramming(EnetClient client, byte dst = Hsfz.Mgu)
+        {
+            var status = new Dictionary<string, string>
+            {
+                ["prog_mode_off"] = RoutineStatus(client, dst, ProgModeOff),
+                ["finish"] = RoutineStatus(client, dst, ProgFinish),
+            };
+            try
+            {
+                Uds? x = Hsfz.MatchResponse(client.Request(dst, EcuReset, Hsfz.PAdvanced), dst);
+                if (x == null)
+                {
+                    status["reset"] = "sent (no reply - the unit is rebooting)";
+                }
+                else if (x.Negative)
+                {
+                    status["reset"] = "7F " + x.Sid.ToString("X2") + " " + x.Nrc.ToString("X2");
+                }
+                else
+                {
+                    status["reset"] = "ok (51 01)";
+                }
+            }
+            catch (Exception e) when (e is HsfzError || e is UdsReject)
+            {
+                status["reset"] = "sent (link dropped on reset, expected)";
+            }
+            return status;
+        }
     }
 }

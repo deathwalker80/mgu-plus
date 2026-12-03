@@ -72,11 +72,16 @@ LINE_CODING = "The head unit's coding is missing"
 
 # The head unit's restart, exactly as mgu-install and the Store make it: the
 # Node State Manager's normal restart, refused (exit 3) while a deploy tool run
-# of this boot holds its lock. No double quote or backslash, so it passes
-# through Windows' command-line quoting unchanged.
-RESTART = ("L=/var/opt/mgu-deploy/lock; if [ -e $L ] && [ $(cut -d ' ' -f 2 $L) = "
-           "$(cat /proc/sys/kernel/random/boot_id) ] && kill -0 $(cut -d ' ' -f 1 $L) "
-           "2>/dev/null; then exit 3; fi; /usr/bin/nsm_control --requestRestart 7 --normal 2>&1")
+# of this boot holds its lock. It also leaves /var/opt/mgu-deploy/restart-requested
+# with this boot's id, so the deploy tool's "Restart pending" ends after the
+# restart (mgu-store #408). No double quote or backslash, so it passes through
+# Windows' command-line quoting unchanged.
+RESTART = ("set -f; L=/var/opt/mgu-deploy/lock; B=; { read B _ < /proc/sys/kernel/random/boot_id; } 2>/dev/null || :; "
+           "P=; I=; { read P I _ < $L; } 2>/dev/null || :; "
+           "if [ x$B != x ] && [ x$I = x$B ]; then case $P in ''|*[!0-9]*) ;; *) kill -0 $P 2>/dev/null && exit 3;; esac; fi; "
+           "R=/var/opt/mgu-deploy/restart-requested; "
+           "[ -d /var/opt/mgu-deploy ] && [ x$B != x ] && echo $B > $R.tmp.$$ && mv -f $R.tmp.$$ $R; "
+           "/usr/bin/nsm_control --requestRestart 7 --normal 2>&1")
 
 
 class StoreError(Exception):
@@ -257,8 +262,8 @@ def install(host, key_path, log, extra=()):
     elif result == EXIT_RESTART_NEEDED:
         log('DONE: the Store is installed. Restart the head unit to finish.')
     elif result == EXIT_REFUSED and any(LINE_CODING in line for line in lines):
-        log('STOPPED: the head unit\'s coding is missing (normal after a flash). Restore it with '
-            'BimmerCode or E-Sys from your backup, restart the head unit, then press Install Store again.')
+        log('STOPPED: the head unit\'s coding is missing (normal after a flash). Restore it (Coding > Restore, or '
+            'E-Sys from the backup\'s .ncd file), switch the ignition off and on again, then press Install Store again.')
     elif result == EXIT_REFUSED:
         log('STOPPED: the installer refused to install (exit 2); see its message above.')
     else:

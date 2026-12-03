@@ -86,9 +86,12 @@ namespace MguPlus.Core
         public const string LineDone = "Setup is done";
         public const string LineCoding = "The head unit's coding is missing";
 
-        public const string Restart = "L=/var/opt/mgu-deploy/lock; if [ -e $L ] && [ $(cut -d ' ' -f 2 $L) = "
-            + "$(cat /proc/sys/kernel/random/boot_id) ] && kill -0 $(cut -d ' ' -f 1 $L) "
-            + "2>/dev/null; then exit 3; fi; /usr/bin/nsm_control --requestRestart 7 --normal 2>&1";
+        public const string Restart = "set -f; L=/var/opt/mgu-deploy/lock; B=; { read B _ < /proc/sys/kernel/random/boot_id; } 2>/dev/null || :; "
+            + "P=; I=; { read P I _ < $L; } 2>/dev/null || :; "
+            + "if [ x$B != x ] && [ x$I = x$B ]; then case $P in ''|*[!0-9]*) ;; *) kill -0 $P 2>/dev/null && exit 3;; esac; fi; "
+            + "R=/var/opt/mgu-deploy/restart-requested; "
+            + "[ -d /var/opt/mgu-deploy ] && [ x$B != x ] && echo $B > $R.tmp.$$ && mv -f $R.tmp.$$ $R; "
+            + "/usr/bin/nsm_control --requestRestart 7 --normal 2>&1";
 
         private static readonly HttpClient Http = CreateClient();
 
@@ -377,7 +380,7 @@ namespace MguPlus.Core
             }
             else if (result == ExitRefused && lines.Any(l => l.Contains(LineCoding)))
             {
-                log("STOPPED: the head unit's coding is missing (normal after a flash). Restore it with BimmerCode or E-Sys from your backup, restart the head unit, then press Install Store again.");
+                log("STOPPED: the head unit's coding is missing (normal after a flash). Restore it (Coding > Restore, or E-Sys from the backup's .ncd file), switch the ignition off and on again, then press Install Store again.");
             }
             else if (result == ExitRefused)
             {

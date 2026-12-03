@@ -103,6 +103,8 @@ def main():
         ('check', ['check'] + COMMON),
         ('coding-restore', ['coding-restore'] + COMMON),
         ('coding-restore dry', ['coding-restore', '--dry-run'] + COMMON),
+        ('enter-prog', ['enter-prog', '--arch', 'id7'] + COMMON),
+        ('exit-prog', ['exit-prog'] + COMMON),
         ('enable', ['enable', '--persist', '--no-unique-key'] + COMMON),
         ('disable', ['disable'] + COMMON),
         ('persist', ['persist'] + COMMON),

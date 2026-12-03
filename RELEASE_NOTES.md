@@ -1,11 +1,20 @@
 <!-- prerelease -->
-## MGU Plus 2.0.0 (beta, da provare in auto)
+## MGU Plus 2.1.0 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.1.0
+- Ripristino della codifica riscritto sulla sequenza che la MGU accetta, la stessa del motore di ripristino dell'app di riferimento (MGU Store Manager Installator 1.8.2) e della cattura ENET di una codifica HU_MGU pubblicata da Bimmhacks: sessione estesa `10 03`, sessione di codifica `10 41`, accesso `27 01` / `27 02` con la chiave M7F1 del flash, scrittura e rilettura di ogni blocco `0x3000-0x303F`, finalizzazione `31 01 0F 01`, abbinamento VIN `2E 37 FE`, riavvio `11 01`. Dopo il riavvio rilegge tutti i blocchi e li confronta col backup, poi cancella gli errori della MGU (`14 FF FF FF`). Tolti il `3E 80` prima di ogni scrittura e il ripiego con setCodingMode. Senza sessione di codifica o senza accesso non scrive nulla; al primo rifiuto o silenzio si ferma senza ripetere la scrittura. Resta sperimentale finché non è provato su un'auto.
+- Il backup della codifica salva anche il file `CAFD_<id>_<v1>_<v2>_<v3>.ncd` (formato NCD, S-record), da caricare in E-Sys, BimmerUtility o Autel.
+- Flash: se la MGU rifiuta la modalità di programmazione (`10 02`), il flash si ferma lì con un messaggio chiaro (quasi sempre tensione bassa) invece di arrivare a un errore `7F 27 7F` fuorviante (da idrive7-8-ssh-root).
+- Nuovo pulsante "Esci da programmazione" (pagina Accesso SSH) per una MGU rimasta sullo schermo blu dopo un flash non riuscito: chiude la programmazione (`31 01 0F 0C 00`, `31 01 10 0F`) e la riavvia, senza scrivere nulla. Da riga di comando anche `enter-prog` / `exit-prog` (da idrive7-8-ssh-root).
+- Il riavvio della head unit usa il comando attuale di mgu-store, che segna anche il riavvio richiesto: lo Store non resta su "Restart pending".
+- Avviso prima del flash per le auto con impianto Harman Kardon o Bowers & Wilkins (errori `B7F87B` e `B7F500` se la codifica non torna completa).
+- Testi: per il ripristino a mano E-Sys dal file `.ncd` al posto di BimmerCode.
 
 ### Novità della 2.0.0
 - Riscritto in C# (.NET 8): un solo `MGU-Plus.exe`, senza Python e senza cartella `_internal`. Chiavi, certificati, immagini di flash e traduzioni sono dentro il programma.

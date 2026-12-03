@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 
+from . import ncd as ncd_mod
 from .hsfz import MGU, Profile, match_response
 
 # A present identifier answers at once; an absent one answers with a negative response
@@ -32,17 +33,18 @@ SVK:   {svk}
 Files
 - coding_MGU.txt : the MGU's coding, byte for byte ({blocks} blocks, DID 0x3000-0x3FFF),
                    read twice and compared
+- {ncd_line}
 - backup.json    : the same, plus the identification DIDs and the full SVK, as JSON
-- SHA256SUMS     : checksums of the two files above
+- SHA256SUMS     : checksums of the files above
 
 Restoring after a flash
-The flash invalidates the CAFD coding; put it back with a coding tool (E-Sys or BimmerCode):
-  1. Preferred: re-code HU_MGU by vehicle order (VO coding / "code by FA"). This rebuilds the
-     coding for the car as it is optioned and is the most reliable path - see issue #10, where
-     restoring a whole coding blob left settings resetting and VO coding fixed it, with root and
-     the apps surviving.
-  2. The byte-for-byte record above (coding_MGU.txt) is your reference to check the result
-     against, or to write back block by block if you code by hand.
+The flash invalidates the CAFD coding. Put it back with:
+  1. MGU Plus, Coding > Restore: writes these blocks back over ENET (coding session, M7F1 key,
+     finalize, VIN pairing, restart) and reads them back after the restart.
+  2. E-Sys (or BimmerUtility / Autel): load the .ncd file above and code HU_MGU with it. Prefer
+     E-Sys to BimmerCode: on some cars BimmerCode's restore does not write the full coding back
+     and reports no error.
+  3. If neither works: re-code HU_MGU by vehicle order (VO coding / "code by FA") with E-Sys.
 Navigation maps are not coding (they live on a separate disk partition), so the flash does not
 touch them. BMW Digital Key pairings and some personal settings are lost on a flash regardless.
 """
@@ -115,13 +117,24 @@ def backup(client, svk, out_root, vin=None, log=print):
         f.write('# MGU (0x63) %s  VIN %s  %s UTC\n' % (data['cafd'], vin, taken))
         for d in sorted(coding):
             f.write('%s: %s\n' % (d, coding[d]))
+    names = ['backup.json', 'coding_MGU.txt', 'RESTORE.txt']
+    cafd_id = ncd_mod.parse_cafd(data['cafd'])
+    ncd_name = ncd_mod.file_name(*cafd_id) if cafd_id and coding else None
+    if ncd_name:
+        with open(os.path.join(folder, ncd_name), 'wb') as f:
+            f.write(ncd_mod.write(cafd_id[0], cafd_id[1], coding).encode('ascii'))
+        names.append(ncd_name)
+        ncd_line = '%s : the coding blocks 0x3000-0x303F as a BMW NCD file (E-Sys, BimmerUtility, Autel)' % ncd_name
+    else:
+        ncd_line = 'no .ncd file: the MGU reported no CAFD when the backup was taken'
     with open(os.path.join(folder, 'RESTORE.txt'), 'w') as f:
         f.write(RESTORE_NOTE.format(vin=vin, taken=taken, cafd=data['cafd'],
-                                    svk=svk.summary(), blocks=len(coding)))
+                                    svk=svk.summary(), blocks=len(coding), ncd_line=ncd_line))
     with open(os.path.join(folder, 'SHA256SUMS'), 'w') as f:
-        for name in ('backup.json', 'coding_MGU.txt', 'RESTORE.txt'):
+        for name in names:
             with open(os.path.join(folder, name), 'rb') as g:
                 f.write('%s  %s\n' % (hashlib.sha256(g.read()).hexdigest(), name))
 
     data['folder'] = folder
+    data['ncd'] = ncd_name
     return data

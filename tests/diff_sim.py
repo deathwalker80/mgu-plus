@@ -89,7 +89,8 @@ def py_coding(port, folder, vin):
         serial = preflight._read_did(client, hsfz.MGU, 0xF18C)
         r = coding.restore(client, svk, vin, backup, raw(7), log.append, diag.read_svk, False, serial,
                            sleep=sleep, clock=lambda: now[0])
-        out['result'] = '%d|%d|%s|%s|%s' % (r['written'], r['blocks'], r['cafd_after'], r['dry_run'], r['cafd_set'])
+        out['result'] = '%d|%d|%s|%s|%s|%s|%s' % (r['written'], r['blocks'], r['cafd_after'], r['dry_run'], r['cafd_set'],
+                                                  r['verified'], r['dtc_cleared'])
     except (hsfz.HsfzError, coding.CodingError) as e:
         out['error'] = '%s: %s' % (type(e).__name__, e)
     finally:
@@ -140,7 +141,14 @@ def run_pair(name, scenario, py, cs):
             len(s1.received), len(s2.received), first,
             str(s1.received[first])[:200] if first < len(s1.received) else '-',
             str(s2.received[first])[:200] if first < len(s2.received) else '-'))
+    if scenario in TIMED:
+        # the unit keeps refusing until a wall-clock deadline: how many resends fit in it is timing, not logic
+        diffs = []
     return a, b, diffs, (len(s1.received), t1 - t0, t2 - t1)
+
+
+# scenarios ended by a wall-clock deadline: frames and the resend lines are not compared, the outcome is
+TIMED = ('prog-refused',)
 
 
 def compare_out(a, b, diffs, normalize=None):
@@ -187,6 +195,7 @@ def main():
     flash_cases = [(arch, sc, key) for arch in (flash.ID7, flash.ID8_BDC3, flash.ID8_BCP)
                    for sc, key in (('clean', False), ('pending', False), ('mixed', False), ('clean', True))]
     flash_cases += [(flash.ID7, 'stop3624', False), (flash.ID7, 'seed-timeout', False), (flash.ID7, 'bad-key', False),
+                    (flash.ID7, 'prog-refused', False),
                     (flash.ID8_BCP, 'mixed', True)]
     for arch, sc, key in flash_cases:
         name = 'flash %s%s' % (arch, ' fix-key' if key else '')
@@ -194,7 +203,8 @@ def main():
             break
         a, b, diffs, st = run_pair(name, sc, lambda p: py_flash(p, arch, key),
                                    lambda p: cs_run(dll, ['flash', ASSETS, arch, VIN_TEXT, str(p), '1' if key else '0', str(TIMEOUT_MS)]))
-        compare_out(a, b, diffs)
+        compare_out(a, b, diffs, (lambda o: dict(o, log=[l for l in o.get('log', []) if 'resending (attempt' not in l]))
+                    if sc in TIMED else None)
         record(name, sc, a, b, diffs, st)
 
     for sc in ('clean', 'busy-readback', 'refuse-activation', 'pending'):
@@ -206,7 +216,8 @@ def main():
 
     svk_now = [str(r) for r in diag.parse_svk(__import__('fake_mgu').svk_payload(__import__('fake_mgu').SVK_ID7)).records]
     blocks = {'3000': '0102', '3001': 'aabbcc', '3002': '05', '37FE': 'ffee'}
-    for sc in ('clean', 'pending', 'coding-mode', 'write-refused', 'write-silent'):
+    for sc in ('clean', 'pending', 'coding-session-refused', 'write-refused', 'write-silent', 'finalize-refused',
+               'finalize-status'):
         if only and 'coding' not in only:
             break
         folder = make_backup(os.path.join(tmp, 'b-' + sc), VIN_TEXT, blocks, svk_now)
@@ -253,6 +264,13 @@ def main():
             strip = lambda lines: [l.split('  20')[0] if l.startswith('# MGU') else l for l in lines if 'UTC' not in l or l.startswith('# MGU')]
             if strip(ta) != strip(tb):
                 diffs.append('%s differs:\n      Python: %r\n      C#:     %r' % (name, ta, tb))
+        # the NCD file: same name and same bytes
+        na = sorted(n for n in os.listdir(fa) if n.endswith('.ncd'))
+        nb = sorted(n for n in os.listdir(fb) if n.endswith('.ncd'))
+        if na != nb:
+            diffs.append('NCD files: Python %r, C# %r' % (na, nb))
+        elif na and open(os.path.join(fa, na[0]), 'rb').read() != open(os.path.join(fb, nb[0]), 'rb').read():
+            diffs.append('%s differs between Python and C#' % na[0])
         # SHA256SUMS of the C# backup must verify, and C# and Python must both load each other's backup
         try:
             coding.load_backup(fb)

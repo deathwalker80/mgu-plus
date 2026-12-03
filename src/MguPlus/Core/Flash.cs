@@ -90,6 +90,15 @@ namespace MguPlus.Core
             get { return Sid == 17 && Sub == 1; }
         }
 
+        /// <summary>
+        /// DiagnosticSessionControl -> programmingSession (10 02): the frame that gates SecurityAccess and everything
+        /// after it. If the HU never enters it, the rest of the flash cannot succeed (upstream e1d0bdd).
+        /// </summary>
+        public bool IsProgrammingSession
+        {
+            get { return Sid == 16 && Sub == 2; }
+        }
+
         private static readonly Dictionary<int, string> Labels = new Dictionary<int, string>
         {
             [16] = "Diagnostic session",
@@ -973,12 +982,27 @@ namespace MguPlus.Core
             return Math.Round(ms / 1000.0, MidpointRounding.ToEven).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        public FlashResult Run(FlashData data, FlashProgress? progress = null)
+        /// <summary>
+        /// Executes the pinned flash sequence. stopAfter (0-based frame index) runs only frames[0..stopAfter] and then
+        /// stops: used to replay just the proven programming-session preamble (enter-prog) without SecurityAccess,
+        /// RequestDownload, TransferData or the VIN write, which all come later. The operands are only required when a
+        /// SecurityAccess seed frame falls within the executed range (upstream b1fca08).
+        /// </summary>
+        public FlashResult Run(FlashData data, FlashProgress? progress = null, int? stopAfter = null)
         {
             progress ??= (a, b, c, d, e, f) => { };
             List<PFrame> frames = data.Frames;
             int count = frames.Count;
-            SecurityOperands operands = _operands ?? throw new FlashError("Flash is locked because no supported M7F1 security operands were provided.");
+            if (stopAfter != null)
+            {
+                count = Math.Max(0, Math.Min(count, stopAfter.Value + 1));
+            }
+            bool needsOperands = frames.Take(count).Any(f => f.Sid == 39 && IsSeedLevel(f.Sub));
+            if (needsOperands && _operands == null)
+            {
+                throw new FlashError("Flash is locked because no supported M7F1 security operands were provided.");
+            }
+            SecurityOperands? operands = _operands;
             if (_gate != null && !_gate())
             {
                 throw new FlashError("Flash is locked because the current connection has no freshly decoded supported BTLD 00003F36 SVK.");
@@ -993,7 +1017,7 @@ namespace MguPlus.Core
             int legacyAdvances = 0;
             int consecutive3624 = 0;
             bool lastPositive = false;
-            int expectedKeys = frames.Count(f => f.Sid == 39 && IsSeedLevel(f.Sub));
+            int expectedKeys = frames.Take(count).Count(f => f.Sid == 39 && IsSeedLevel(f.Sub));
             for (int i = 0; i < count; i++)
             {
                 PFrame p = frames[i];
@@ -1062,6 +1086,15 @@ namespace MguPlus.Core
                     }
                     if (IsSessionNotReady(p, v2))
                     {
+                        if (p.IsProgrammingSession)
+                        {
+                            string detail = v2.Timeout ? "no response" : "7F " + p.Sid.ToString("X2") + " " + v2.Payload!.Nrc.ToString("X2");
+                            throw new FlashError("Flash frame " + human + "/" + count + ": the head unit refused to enter programming mode ("
+                                + detail + ") and did not recover within " + Secs(ReachableWaitMs) + " s. This is a vehicle-side programming precondition, "
+                                + "not a tool fault - most often low battery voltage (connect a charger or run the engine) or a precondition that also "
+                                + "blocks E-Sys/ISTA at the same step. The flash was stopped here, before SecurityAccess, instead of continuing to a "
+                                + "guaranteed 7F 27 7F failure.");
+                        }
                         progress(human, count, percent, part, p.Kind, "The HU did not re-enter the diagnostic session within " + Secs(ReachableWaitMs)
                             + " s; it may need a longer wait or a power cycle.");
                     }
@@ -1121,7 +1154,7 @@ namespace MguPlus.Core
                         throw new FlashError("Flash frame " + human + "/" + count + ": the ECU returned a short or unexpected SecurityAccess seed; the sequence was stopped before the next vehicle frame.");
                     }
                     int keyLevel = (p.Sub & 254) + 2;
-                    byte[] keyPayload = operands.ComputeKeyPayload(seed, keyLevel);
+                    byte[] keyPayload = operands!.ComputeKeyPayload(seed, keyLevel);
                     progress(human, count, percent, part, p.Kind, "Seed accepted; sending the locally calculated key.");
                     Response v3 = _client.AwaitOne(t.Dst, keyPayload, ResponseTimeout);
                     pendings += v3.Pending;

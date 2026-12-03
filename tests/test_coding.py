@@ -47,14 +47,13 @@ def write_backup(root, coding_blocks=CODING, vin=VIN, verified=True, records=SVK
 class FakeMgu:
     """A head unit that answers like the restore expects, with switches to refuse."""
 
-    def __init__(self, coding_session_first=True, refuse_did=None, seed=b'\x01' * 8, readback_wrong=None,
-                 silent_write=None):
-        # silent_write: None, 'stored' (no answer but written) or 'until-coding-mode'
-        # (no answer and not written until setCodingMode + reset), as seen on a real ID7
+    def __init__(self, coding_session=True, refuse_did=None, seed=b'\x01' * 8, readback_wrong=None,
+                 silent_write=None, finalize=b'\x71\x01\x0f\x01'):
+        # silent_write: None, 'stored' (no answer but written) or 'lost' (no answer, not written)
         self.store = {}
         self.sent = []
-        self.coding_session_first = coding_session_first
-        self.coding_mode = False
+        self.coding_session = coding_session
+        self.finalize = finalize
         self.refuse_did = refuse_did
         self.seed = seed
         self.readback_wrong = readback_wrong
@@ -68,13 +67,15 @@ class FakeMgu:
         self.sent.append(bytes(payload))
         sid = payload[0]
         if sid == 0x10:
-            if payload[1] == 0x41 and not (self.coding_session_first or self.coding_mode):
+            if payload[1] == 0x41 and not self.coding_session:
                 return self._resp(b'\x7f\x10\x22')
             return self._resp(b'\x50' + payload[1:2])
         if sid == 0x31:
-            if payload[2:4] == b'\x10\x0d':
-                self.coding_mode = True
+            if payload[1:4] == b'\x01\x0f\x01':
+                return self._resp(self.finalize)
             return self._resp(b'\x71' + payload[1:4])
+        if sid == 0x14:
+            return self._resp(b'\x54')
         if sid == 0x27:
             if payload[1] == 0x11:
                 return self._resp(b'\x7f\x27\x12')  # the real ID7 refuses level 0x11
@@ -85,7 +86,7 @@ class FakeMgu:
             did = payload[1] << 8 | payload[2]
             if did == self.refuse_did:
                 return self._resp(b'\x7f\x2e\x33')
-            if self.silent_write == 'until-coding-mode' and not self.coding_mode:
+            if self.silent_write == 'lost':
                 return Response(None, 0, True)
             self.store[did] = bytes(payload[3:])
             if self.silent_write == 'stored':
@@ -119,7 +120,10 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(found[0]['blocks'], 3)
             backup = coding.load_backup(newest)
             blocks = coding.plan(backup)
-            self.assertEqual([did for did, _ in blocks], [0x3000, 0x3001, 0x37FE])  # CPS last
+            self.assertEqual([did for did, _ in blocks], [0x3000, 0x3001])  # 37FE is written apart
+            self.assertEqual(coding.short_vin(backup, VIN), bytes.fromhex('0123456789'))
+            self.assertEqual(coding.short_vin({'coding': {'37FE': 'ffffffffffffff'}}, VIN), b'CN12345')
+            self.assertEqual(coding.short_vin({'coding': {}}, VIN), b'CN12345')
 
     def test_tampered_backup_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -159,38 +163,58 @@ class BackupTests(unittest.TestCase):
 
 
 class RestoreTests(unittest.TestCase):
-    def run_restore(self, mgu, svk_after=None):
+    def run_restore(self, mgu, svk_after=None, coding_blocks=CODING):
         lines = []
         with tempfile.TemporaryDirectory() as d:
-            backup = coding.load_backup(write_backup(d))
+            backup = coding.load_backup(write_backup(d, coding_blocks=coding_blocks))
             after = svk_after or svk(SVK)
             result = coding.restore(mgu, svk(SVK[:3] + ['CAFD FFFFFFFF_255.255.255']), VIN, backup,
                                     assets.Assets().raw(7), lines.append, lambda client: after,
                                     sleep=lambda s: None, reachable_wait_ms=10, reachable_poll_ms=1)
         return result, lines
 
-    def test_full_restore(self):
+    def test_full_restore_follows_the_verified_sequence(self):
         mgu = FakeMgu()
         result, lines = self.run_restore(mgu)
         self.assertEqual(mgu.store, {0x3000: b'\x01\x02', 0x3001: b'\xaa\xbb\xcc', 0x37FE: bytes.fromhex('0123456789')})
-        self.assertEqual(result['written'], 3)
+        self.assertEqual(result['written'], 2)
         self.assertTrue(result['cafd_set'])
-        writes = [p for p in mgu.sent if p[0] == 0x2E]
-        self.assertEqual(writes[-1][1:3], b'\x37\xfe')
-        self.assertNotIn(bytes.fromhex('27 11 FF FF FF FF'), mgu.sent)  # level 0x01 is granted first
-        key = [p for p in mgu.sent if p[0] == 0x27 and p[1] == 0x02]
-        self.assertEqual(len(key), 1)
-        self.assertEqual(len(key[0]), 134)
-        self.assertEqual(mgu.sent[-1], bytes.fromhex('11 01'))
+        self.assertTrue(result['verified'])
+        self.assertTrue(result['dtc_cleared'])
+        order = [p for p in mgu.sent if p[0] in (0x10, 0x27, 0x2E, 0x31, 0x11, 0x14)]
+        self.assertEqual(order[0], bytes.fromhex('10 03'))
+        self.assertEqual(order[1], bytes.fromhex('10 41'))
+        self.assertEqual(order[2], bytes.fromhex('27 01 FF FF FF FF'))
+        self.assertEqual(order[3][:2], b'\x27\x02')
+        self.assertEqual(len(order[3]), 134)
+        self.assertEqual([p[1:3] for p in order[4:6]], [b'\x30\x00', b'\x30\x01'])
+        self.assertEqual(order[6], bytes.fromhex('31 01 0F 01'))
+        self.assertEqual(order[7][:3], bytes.fromhex('2E 37 FE'))
+        self.assertEqual(order[8], bytes.fromhex('11 01'))
+        self.assertEqual(order[9], bytes.fromhex('14 FF FF FF'))
+        self.assertNotIn(bytes.fromhex('3E 80'), mgu.sent)                 # no TesterPresent before the writes
+        self.assertNotIn(bytes.fromhex('31 01 10 0D'), mgu.sent)           # no setCodingMode
+        self.assertNotIn(bytes.fromhex('27 11 FF FF FF FF'), mgu.sent)
         self.assertEqual(mgu.resets, 1)
 
-    def test_coding_mode_path_when_session_is_refused(self):
-        mgu = FakeMgu(coding_session_first=False)
-        result, lines = self.run_restore(mgu)
-        self.assertEqual(result['written'], 3)
-        self.assertIn(bytes.fromhex('31 01 10 0D'), mgu.sent)
-        self.assertIn(bytes.fromhex('31 01 10 0F'), mgu.sent)
-        self.assertEqual(mgu.resets, 2)
+    def test_stamp_from_vin_when_backup_has_none(self):
+        mgu = FakeMgu()
+        result, lines = self.run_restore(mgu, coding_blocks={'3000': '0102', '3001': 'aabbcc'})
+        self.assertEqual(mgu.store[0x37FE], b'CN12345')
+
+    def test_blocks_past_303f_are_not_written(self):
+        mgu = FakeMgu()
+        result, lines = self.run_restore(mgu, coding_blocks={'3000': '0102', '3040': '99', '37fe': '0123456789'})
+        self.assertEqual(result['blocks'], 1)
+        self.assertNotIn(0x3040, mgu.store)
+
+    def test_coding_session_refused_writes_nothing(self):
+        mgu = FakeMgu(coding_session=False)
+        with self.assertRaises(coding.CodingError) as e:
+            self.run_restore(mgu)
+        self.assertIn('10 41', str(e.exception))
+        self.assertEqual([p for p in mgu.sent if p[0] in (0x27, 0x2E)], [])
+        self.assertEqual(mgu.sent[-1], bytes.fromhex('11 01'))
 
     def test_bootloader_read_during_boot_is_read_again(self):
         booting = svk([SVK[0], 'BTLD 00003F36_009.009.009'] + SVK[2:3] + ['CAFD FFFFFFFF_255.255.255'])
@@ -205,7 +229,7 @@ class RestoreTests(unittest.TestCase):
             backup = coding.load_backup(write_backup(d))
             result = coding.restore(mgu, booting, VIN, backup, assets.Assets().raw(7), lines.append, read_svk,
                                     sleep=lambda s: None, reachable_wait_ms=10, reachable_poll_ms=1)
-        self.assertEqual(result['written'], 3)
+        self.assertEqual(result['written'], 2)
         self.assertTrue(any('rileggo le versioni' in l for l in lines))
 
     def test_bootloader_still_different_after_reading_again_stops(self):
@@ -222,42 +246,40 @@ class RestoreTests(unittest.TestCase):
     def test_silent_write_that_was_stored_goes_on(self):
         mgu = FakeMgu(silent_write='stored')
         result, lines = self.run_restore(mgu)
-        self.assertEqual(result['written'], 3)
-        self.assertNotIn(bytes.fromhex('31 01 10 0D'), mgu.sent)
+        self.assertEqual(result['written'], 2)
         self.assertTrue(any('risulta scritto' in l for l in lines))
 
-    def test_silent_write_retries_once_in_coding_mode(self):
-        mgu = FakeMgu(silent_write='until-coding-mode')
-        result, lines = self.run_restore(mgu)
-        self.assertEqual(result['written'], 3)
-        self.assertIn(bytes.fromhex('31 01 10 0D'), mgu.sent)
-        self.assertIn(bytes.fromhex('31 01 10 0F'), mgu.sent)
-        self.assertEqual(mgu.resets, 2)
-
-    def test_silent_write_in_coding_mode_too_stops(self):
-        mgu = FakeMgu(silent_write='until-coding-mode', coding_session_first=True)
-        mgu.coding_mode = False
-        original = mgu.await_one
-
-        def never(dst, payload, timeout_ms):
-            if payload[0] == 0x2E:
-                mgu.sent.append(bytes(payload))
-                return Response(None, 0, True)
-            return original(dst, payload, timeout_ms)
-        mgu.await_one = never
+    def test_silent_write_not_stored_stops_without_retry(self):
+        mgu = FakeMgu(silent_write='lost')
         with self.assertRaises(coding.CodingError) as e:
             self.run_restore(mgu)
         self.assertIn('nessuna risposta', str(e.exception))
-        self.assertEqual(len([p for p in mgu.sent if p[0] == 0x2E]), 2)  # one retry only
+        self.assertEqual(len([p for p in mgu.sent if p[0] == 0x2E]), 1)  # no retry
+        self.assertNotIn(bytes.fromhex('31 01 0F 01'), mgu.sent)
         self.assertEqual(mgu.sent[-1], bytes.fromhex('11 01'))
 
-    def test_stops_at_first_refusal_and_still_leaves(self):
+    def test_stops_at_first_refusal_and_still_resets(self):
         mgu = FakeMgu(refuse_did=0x3001)
         with self.assertRaises(coding.CodingError) as e:
             self.run_restore(mgu)
         self.assertIn('0x3001', str(e.exception))
         self.assertNotIn(0x37FE, mgu.store)  # nothing after the refusal
         self.assertEqual(mgu.sent[-1], bytes.fromhex('11 01'))
+
+    def test_finalize_refused_writes_no_stamp(self):
+        mgu = FakeMgu(finalize=b'\x7f\x31\x22')
+        with self.assertRaises(coding.CodingError) as e:
+            self.run_restore(mgu)
+        self.assertIn('finalizzazione', str(e.exception))
+        self.assertNotIn(0x37FE, mgu.store)
+        self.assertEqual(mgu.sent[-1], bytes.fromhex('11 01'))
+
+    def test_finalize_with_error_status_writes_no_stamp(self):
+        mgu = FakeMgu(finalize=b'\x71\x01\x0f\x01\x03')
+        with self.assertRaises(coding.CodingError) as e:
+            self.run_restore(mgu)
+        self.assertIn('stato 03', str(e.exception))
+        self.assertNotIn(0x37FE, mgu.store)
 
     def test_readback_mismatch_stops(self):
         mgu = FakeMgu(readback_wrong=0x3000)

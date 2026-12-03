@@ -210,7 +210,7 @@ class Tool:
             log('WARNING: the coding read is incomplete or did not verify - do not rely on it as your only backup.')
             return EXIT_ERROR
         log('Done. Copy this folder off the machine before flashing.')
-        log('After flashing, re-code HU_MGU by vehicle order (E-Sys/BimmerCode); see RESTORE.txt in the folder.')
+        log('After flashing, restore the coding with Coding > Restore, or with E-Sys from the .ncd file in the folder; see RESTORE.txt.')
         return EXIT_OK
 
     def close(self):
@@ -226,6 +226,46 @@ class Tool:
             time.sleep(2.0)
             log("Note: after closing, the SSH state clears on the next service cycle; the port probe is best re-run with 'status'.")
         return result
+
+    def enter_prog(self):
+        """Puts the MGU in the programming session by replaying the proven flash preamble up to 10 02 and stopping
+        there: no SecurityAccess, no flash write, no VIN (upstream b1fca08)."""
+        self.connect()
+        args = self.args
+        material = self.assets.raw(int(flash.CONTRACTS[args.arch][3]))
+        vin = args.vin or self.vin or 'WBA00000000000000'  # never sent: the VIN write is far past the stop point
+        data = flash.FlashData.build(args.arch, vin, material)
+        prog_index = next((i for i, f in enumerate(data.frames) if f.payload == bytes((0x10, 0x02))), None)
+        if prog_index is None:
+            raise flash.FlashError('No programming-session (10 02) frame found in the %s contract.' % args.arch)
+        log('Entering programming mode via the proven %s preamble (frames 1-%d: extended session, DTC off, '
+            'communication control, programming-precondition routines, ECU reset, readiness wait, then 10 02). '
+            'No flash write, no SecurityAccess and no VIN are sent - it stops the moment the programming session '
+            'is entered.' % (data.label, prog_index + 1))
+        engine = flash.FlashEngine(self.client, None, gate=lambda: (self.svk is not None and self.svk.is_supported_mgu()) or args.force)
+        counters = []
+
+        def progress(human, count, percent, part, kind, text):
+            line = 'Frame %d/%d; %s; %s' % (human, count, kind, text)
+            if not counters or counters[-1] != line:
+                log(line)
+                counters.append(line)
+        result = engine.run(data, progress, stop_after=prog_index)
+        log(result.summary())
+        log('The MGU is now in the programming session (blue programming screen). With no further traffic it falls '
+            'back to normal after a few seconds; to leave it and reboot to normal operation now, run "exit-prog".')
+        return EXIT_OK
+
+    def exit_prog(self):
+        """Leaves programming mode the way the flash tail does and reboots the unit (upstream b1fca08)."""
+        self.connect()
+        log('Leaving programming mode the way the flash tail does: deactivate programming (31 01 0F 0C 00), '
+            'finish-programming routine (31 01 10 0F), then ECU reset (11 01)...')
+        status = diag.exit_programming(self.client)
+        log('Programming mode off: %s | finish: %s | ECU reset: %s' % (status['prog_mode_off'], status['finish'], status['reset']))
+        log('The MGU reboots into normal operation; give it about 30 s to come back, then run "check" to confirm it is '
+            'off the blue screen.')
+        return EXIT_OK
 
     def wake_daemon(self, host):
         log('Initial SSH connection unavailable at %s:22 - restarting MGU (11 01) and waiting 15 seconds.' % host)
@@ -485,12 +525,14 @@ class Tool:
         if result['dry_run']:
             log('DONE: dry run, nothing sent to the head unit.')
             return EXIT_OK
-        if result['cafd_set']:
-            log('DONE: coding restored (%d blocks) and the head unit reports CAFD %s.' % (result['written'],
-                                                                                         result['cafd_after']))
+        if result['cafd_set'] and result['verified']:
+            log('DONE: coding restored (%d blocks, read back identical after the restart) and the head unit reports '
+                'CAFD %s%s.' % (result['written'], result['cafd_after'],
+                                '' if result['dtc_cleared'] else '; its fault memory was not cleared'))
             return EXIT_OK
-        log('WARNING: %d blocks written, but the head unit still reports CAFD %s: finish with E-Sys '
-            '(CAFD injection) and keep the session log.' % (result['written'], result['cafd_after']))
+        log('WARNING: %d blocks written, but %s: finish with E-Sys from the saved NCD and keep the session log.'
+            % (result['written'], 'the head unit still reports CAFD %s' % result['cafd_after'] if not result['cafd_set']
+               else 'the blocks read after the restart differ from the backup'))
         return EXIT_CODING_PARTIAL
 
     def store_remove(self):
@@ -1097,7 +1139,7 @@ class Tool:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='MGU ID7/ID8 SSH enable, status and close tool (flash-debug-mode + SSH-identity enroll).')
-    parser.add_argument('action', choices=('enable', 'flash', 'fix-key', 'close', 'disable', 'status', 'persist', 'preflight', 'store', 'store-restart', 'store-remove', 'check', 'coding-restore'), help='enable = enroll-only (re-open SSH on an already-flashed unit, no flashing); flash = flash the debug image + enroll; fix-key = re-flash carrying our root key in the unsigned region (repair for units that enroll + open port 22 but refuse login because their stock authorized_keys.root holds a different key - issue #2); persist = make SSH start on every boot then turn debug mode off (clears the B7F8E5 DTC); disable = revert persistence + stop debug/SSH; close = stop debug/SSH; status = read state; preflight = back up the MGU coding read-only over ENET before flashing (no extra adapter); store = install the mgu-store app store over the root SSH access (exit 10: installed, a head-unit restart finishes it); store-restart = restart the head unit to finish the Store setup; store-remove = remove everything the Store setup put on the head unit; check = read the car, root SSH and the installed and newest Store versions into data/mgu-store/state.json, changing nothing; coding-restore = EXPERIMENTAL: write the coding backup of this VIN back to the head unit (exit 12: blocks written, CAFD still to set with E-Sys)')
+    parser.add_argument('action', choices=('enable', 'flash', 'fix-key', 'close', 'disable', 'status', 'persist', 'preflight', 'store', 'store-restart', 'store-remove', 'check', 'coding-restore', 'enter-prog', 'exit-prog'), help='enable = enroll-only (re-open SSH on an already-flashed unit, no flashing); flash = flash the debug image + enroll; fix-key = re-flash carrying our root key in the unsigned region (repair for units that enroll + open port 22 but refuse login because their stock authorized_keys.root holds a different key - issue #2); persist = make SSH start on every boot then turn debug mode off (clears the B7F8E5 DTC); disable = revert persistence + stop debug/SSH; close = stop debug/SSH; status = read state; preflight = back up the MGU coding read-only over ENET before flashing (no extra adapter); store = install the mgu-store app store over the root SSH access (exit 10: installed, a head-unit restart finishes it); store-restart = restart the head unit to finish the Store setup; store-remove = remove everything the Store setup put on the head unit; check = read the car, root SSH and the installed and newest Store versions into data/mgu-store/state.json, changing nothing; coding-restore = write the coding backup of this VIN back to the head unit (exit 12: blocks written, CAFD or read-back not confirmed); enter-prog = put the MGU in the programming session (flash preamble up to 10 02, no write); exit-prog = leave programming mode and reboot to normal (31 01 0F 0C 00, 31 01 10 0F, 11 01) - recovery for a unit stuck on the blue programming screen')
     parser.add_argument('--gateway', default='auto', help="ENET gateway/ZGW address, 'auto' for UDP 6811 broadcast discovery, or 'hotspot' to reach the head unit over the car's Wi-Fi hotspot (SSH steps only) (default: %(default)s)")
     parser.add_argument('--backup', metavar='FOLDER', help='coding-restore: the backup folder to write (default: the newest verified one of this VIN in data/preflight)')
     parser.add_argument('--dry-run', action='store_true', help='coding-restore: check the backup against the car and list the blocks, sending nothing')
@@ -1147,6 +1189,10 @@ def main(argv=None):
             return tool.store_remove()
         elif args.action == 'coding-restore':
             return tool.coding_restore()
+        elif args.action == 'enter-prog':
+            return tool.enter_prog()
+        elif args.action == 'exit-prog':
+            return tool.exit_prog()
         else:
             return tool.enable()
     except KeyboardInterrupt:

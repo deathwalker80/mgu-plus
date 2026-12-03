@@ -46,17 +46,23 @@ namespace MguPlus.Core
         public string CafdAfter { get; set; } = "";
         public bool DryRun { get; set; }
         public bool CafdSet { get; set; }
+        public bool Verified { get; set; }
+        public bool DtcCleared { get; set; }
     }
 
     /// <summary>
-    /// EXPERIMENTAL coding restore over ENET (mgu7/coding.py, ported 1:1): only the blocks of this car's backup
-    /// (same VIN, hardware, serial and bootloader), only 0x3000-0x3FFF, the CPS stamp 0x37FE last, stop at the first
-    /// refusal, every block read back, and always setApplicationMode + reset at the end.
+    /// Coding restore over ENET (mgu7/coding.py, ported 1:1). The sequence is the one the MGU accepts, the same in the
+    /// reference app's coding_restore_engine (MGU Store Manager Installator 1.8.2) and in the HU_MGU capture published
+    /// by Bimmhacks: 10 03, 10 41, 27 01/02 with the M7F1 key, 2E on every coding block 0x3000-0x303F read back at once,
+    /// 31 01 0F 01 (finalize), 2E 37 FE (short VIN), 11 01; after the restart every block is read back and the MGU's
+    /// faults are cleared (14 FF FF FF). Only this car's backup, no write without coding session and security access,
+    /// stop at the first refusal or silence without repeating the write, always a reset at the end.
     /// </summary>
     public static class Coding
     {
         public const int First = 0x3000;
         public const int Last = 0x3FFF;
+        public const int DataLast = 0x303F;
         public const int CpsDid = 0x37FE;
         public const string CafdEmpty = "FFFFFFFF";
 
@@ -162,7 +168,7 @@ namespace MguPlus.Core
             return b;
         }
 
-        /// <summary>The blocks to write, only 0x3000-0x3FFF, the CPS last.</summary>
+        /// <summary>The coding blocks to write, 0x3000-0x303F in order. 0x37FE (VIN pairing) is written apart, after the finalize.</summary>
         public static List<(int did, byte[] data)> Plan(CodingBackup backup)
         {
             var blocks = new List<(int did, byte[] data)>();
@@ -173,6 +179,10 @@ namespace MguPlus.Core
                 {
                     throw new CodingError("il backup contiene il DID 0x" + did.ToString("X4") + " fuori dall'area di codifica");
                 }
+                if (did == CpsDid || did > DataLast)
+                {
+                    continue;
+                }
                 byte[] data = Convert.FromHexString(kv.Value);
                 if (data.Length == 0)
                 {
@@ -180,12 +190,34 @@ namespace MguPlus.Core
                 }
                 blocks.Add((did, data));
             }
-            blocks = blocks.OrderBy(b => b.did == CpsDid ? 1 : 0).ThenBy(b => b.did).ToList();
+            blocks = blocks.OrderBy(b => b.did).ToList();
             if (blocks.Count == 0)
             {
-                throw new CodingError("il backup non contiene blocchi di codifica");
+                throw new CodingError("il backup non contiene blocchi di codifica (0x3000-0x303F)");
             }
             return blocks;
+        }
+
+        /// <summary>The content of 0x37FE: the one read in the backup when valid, else the VIN's last 7 characters in ASCII.</summary>
+        public static byte[] ShortVin(CodingBackup backup, string? vin)
+        {
+            foreach (KeyValuePair<string, string> kv in backup.Coding)
+            {
+                if (string.Equals(kv.Key, CpsDid.ToString("X4"), StringComparison.OrdinalIgnoreCase) && kv.Value.Length > 0)
+                {
+                    byte[] data = Convert.FromHexString(kv.Value);
+                    if (data.Any(b => b != 0x00 && b != 0xFF))
+                    {
+                        return data;
+                    }
+                }
+            }
+            string v = (vin ?? backup.Vin ?? "").Trim().ToUpperInvariant();
+            if (v.Length != 17)
+            {
+                throw new CodingError("VIN completo necessario per l'abbinamento 0x37FE");
+            }
+            return Encoding.ASCII.GetBytes(v.Substring(10, 7));
         }
 
         public static List<string> SvkRecords(IEnumerable<string> svk, string name)
@@ -271,6 +303,7 @@ namespace MguPlus.Core
             }
             List<string> warnings = CheckBackup(backup, vin, svkNow, serialNow);
             List<(int did, byte[] data)> blocks = Plan(backup);
+            byte[] stamp = ShortVin(backup, vin);
             foreach (string w in warnings)
             {
                 log("ATTENZIONE: " + w);
@@ -285,6 +318,7 @@ namespace MguPlus.Core
                 {
                     log("  0x" + did.ToString("X4") + "  " + data.Length + " byte");
                 }
+                log("  poi finalizzazione 31 01 0F 01 e abbinamento 0x" + CpsDid.ToString("X4") + " = " + Hex.Spaced(stamp));
                 return new RestoreResult { Written = 0, Blocks = blocks.Count, CafdAfter = cafdNow, DryRun = true };
             }
             Restorer r = restorer ?? new Restorer(client, operandsBlob, log);
@@ -293,6 +327,8 @@ namespace MguPlus.Core
             {
                 r.Enter();
                 written = r.Write(blocks);
+                r.FinalizeCoding();
+                r.Stamp(stamp);
             }
             finally
             {
@@ -320,6 +356,26 @@ namespace MguPlus.Core
                 }
             }
             log("CAFD sulla MGU dopo il ripristino: " + cafdAfter);
+            log("Verifica dopo il riavvio:");
+            var differ = new List<int>();
+            foreach ((int did, byte[] data) in blocks)
+            {
+                byte[]? back = r.Read(did, "rileggi 0x" + did.ToString("X4"));
+                if (back == null || !back.SequenceEqual(data))
+                {
+                    differ.Add(did);
+                }
+            }
+            bool verified = differ.Count == 0;
+            if (verified)
+            {
+                log("  " + blocks.Count + " blocchi riletti identici al backup");
+            }
+            else
+            {
+                log("  blocchi diversi dal backup dopo il riavvio: " + string.Join(", ", differ.Select(d => "0x" + d.ToString("X4"))));
+            }
+            bool dtcCleared = verified && r.ClearDtc();
             return new RestoreResult
             {
                 Written = written.Count,
@@ -327,6 +383,8 @@ namespace MguPlus.Core
                 CafdAfter = cafdAfter,
                 DryRun = false,
                 CafdSet = !cafdAfter.Contains(CafdEmpty) && cafdAfter != "nessuna" && cafdAfter != "non letta",
+                Verified = verified,
+                DtcCleared = dtcCleared,
             };
         }
     }
@@ -336,13 +394,11 @@ namespace MguPlus.Core
     {
         private static readonly byte[] ReqExtended = { 0x10, 0x03 };
         private static readonly byte[] ReqCodingSession = { 0x10, 0x41 };
-        private static readonly byte[] ReqSetCodingMode = { 0x31, 0x01, 0x10, 0x0D };
-        private static readonly byte[] ReqSetApplicationMode = { 0x31, 0x01, 0x10, 0x0F };
+        private static readonly byte[] ReqFinalize = { 0x31, 0x01, 0x0F, 0x01 };
         private static readonly byte[] ReqReset = { 0x11, 0x01 };
-        private static readonly byte[] ReqTesterPresent = { 0x3E, 0x80 };
-        private static readonly int[] SeedLevels = { 0x01, 0x11 };
+        private static readonly byte[] ReqClearDtc = { 0x14, 0xFF, 0xFF, 0xFF };
+        private const int SeedLevel = 0x01;
         public const int WriteTimeoutMs = 30000;
-        public const double TesterPresentEvery = 2.0;
         private static readonly int[] SessionNotReady = { 0x22, 0x7E, 0x7F };
 
         private static readonly Dictionary<int, string> NrcText = new Dictionary<int, string>
@@ -368,14 +424,13 @@ namespace MguPlus.Core
         private readonly EnetClient _client;
         private readonly SecurityOperands _operands;
         private readonly Action<string> _log;
-        private double _lastTp;
 
         public int TimeoutMs { get; set; } = FlashEngine.ResponseTimeoutMs;
         public int ReachableWaitMs { get; set; } = FlashEngine.ResetReachableWaitMs;
         public int ReachablePollMs { get; set; } = FlashEngine.ResetReachablePollMs;
         public Action<int> Sleep { get; set; } = Thread.Sleep;
         public Func<double> Clock { get; set; } = () => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-        public bool CodingModeSet { get; private set; }
+        public bool WriteStarted { get; private set; }
 
         public Restorer(EnetClient client, byte[] operandsBlob, Action<string> log)
         {
@@ -422,14 +477,13 @@ namespace MguPlus.Core
             return new Reply { X = x };
         }
 
-        private void TesterPresent(bool force = false)
+        private static string Why(Reply? x)
         {
-            double now = Clock();
-            if (force || now - _lastTp >= TesterPresentEvery)
+            if (x == null)
             {
-                _client.SendSuppressed(Hsfz.Mgu, ReqTesterPresent);
-                _lastTp = now;
+                return "nessuna risposta";
             }
+            return x.Unreachable ? "MGU non raggiungibile" : "rifiuto " + Nrc(x.X!.Nrc);
         }
 
         private static bool Positive(Reply? r, byte[] request)
@@ -465,137 +519,96 @@ namespace MguPlus.Core
 
         private bool SecurityAccess()
         {
-            foreach (int level in SeedLevels)
+            byte[] req = { 0x27, SeedLevel, 0xFF, 0xFF, 0xFF, 0xFF };
+            Reply? x = Send(req, "SecurityAccess richiesta seed 0x" + SeedLevel.ToString("X2"));
+            if (!Positive(x, new byte[] { 0x27 }))
             {
-                byte[] req = { 0x27, (byte)level, 0xFF, 0xFF, 0xFF, 0xFF };
-                Reply? x = Send(req, "SecurityAccess richiesta seed 0x" + level.ToString("X2"));
-                if (!Positive(x, new byte[] { 0x27 }))
+                return false;
+            }
+            byte[]? seed = FlashEngine.ExtractSeed(x!.X!.Data, SeedLevel);
+            if (seed == null)
+            {
+                if (x.X.Data.Length >= 2 && x.X.Data.Skip(2).All(b => b == 0))
                 {
-                    continue;
-                }
-                byte[]? seed = FlashEngine.ExtractSeed(x!.X!.Data, level);
-                if (seed == null)
-                {
-                    if (x.X.Data.Length >= 2 && x.X.Data.Skip(2).All(b => b == 0))
-                    {
-                        _log("  seed tutto a zero: accesso già concesso");
-                        return true;
-                    }
-                    continue;
-                }
-                byte[] key = _operands.ComputeKeyPayload(seed, (level & 0xFE) + 2);
-                Reply? k = Send(key, "SecurityAccess chiave M7F1");
-                if (Positive(k, new byte[] { 0x27 }))
-                {
+                    _log("  seed tutto a zero: accesso già concesso");
                     return true;
                 }
+                _log("  seed inatteso");
+                return false;
             }
-            return false;
+            byte[] key = _operands.ComputeKeyPayload(seed, SeedLevel + 1);
+            Reply? k = Send(key, "SecurityAccess chiave M7F1");
+            return Positive(k, new byte[] { 0x27 });
         }
 
-        private void Access()
-        {
-            if (SecurityAccess())
-            {
-                _log("  accesso di sicurezza concesso");
-            }
-            else
-            {
-                _log("  accesso di sicurezza non concesso: provo a scrivere senza (se serve, la MGU rifiuterà la prima scrittura)");
-            }
-        }
-
-        public void EnterCodingMode()
-        {
-            _log("Modalità codifica (setCodingMode e riavvio):");
-            if (!Session(ReqExtended, "sessione estesa"))
-            {
-                throw new CodingError("la MGU non entra in sessione estesa");
-            }
-            Reply? x = Send(ReqSetCodingMode, "setCodingMode");
-            if (!Positive(x, ReqSetCodingMode))
-            {
-                throw new CodingError("la MGU rifiuta setCodingMode");
-            }
-            CodingModeSet = true;
-            Reset();
-            Sleep(3500);
-            if (!Session(ReqExtended, "sessione estesa dopo il riavvio"))
-            {
-                throw new CodingError("la MGU non torna in sessione estesa dopo il riavvio");
-            }
-            if (!Session(ReqCodingSession, "sessione di codifica"))
-            {
-                throw new CodingError("la MGU non concede la sessione di codifica");
-            }
-            Access();
-        }
-
+        /// <summary>Extended session, coding session, security access. Without any of them nothing is written.</summary>
         public void Enter()
         {
             _log("Ingresso in codifica:");
             if (!Session(ReqExtended, "sessione estesa"))
             {
-                throw new CodingError("la MGU non entra in sessione estesa");
+                throw new CodingError("la MGU non entra in sessione estesa: nessuna scrittura");
             }
             if (!Session(ReqCodingSession, "sessione di codifica"))
             {
-                _log("  la sessione di codifica non è stata concessa subito");
-                EnterCodingMode();
-                return;
+                throw new CodingError("la MGU non concede la sessione di codifica (10 41): nessuna scrittura");
             }
-            Access();
+            if (!SecurityAccess())
+            {
+                throw new CodingError("la MGU non concede l'accesso di sicurezza per la codifica: nessuna scrittura");
+            }
+            _log("  accesso di codifica autorizzato dalla MGU");
         }
 
-        private byte[]? Read(int did, string what)
+        public byte[]? Read(int did, string what)
         {
             byte[] req = { 0x22, (byte)(did >> 8), (byte)(did & 0xFF) };
             Reply? x = Send(req, what);
             return Positive(x, new byte[] { 0x22 }) ? x!.X!.Data.Skip(3).ToArray() : null;
         }
 
+        private void WriteOne(int did, byte[] data)
+        {
+            byte[] req = new byte[] { 0x2E, (byte)(did >> 8), (byte)(did & 0xFF) }.Concat(data).ToArray();
+            Reply? x = Send(req, "scrivi 0x" + did.ToString("X4") + ", " + data.Length + " byte", WriteTimeoutMs);
+            WriteStarted = true;
+            if (!Positive(x, req))
+            {
+                if (x == null)
+                {
+                    byte[]? back = Read(did, "rileggi 0x" + did.ToString("X4") + " dopo il silenzio");
+                    if (back != null && back.SequenceEqual(data))
+                    {
+                        _log("  la MGU non ha risposto ma 0x" + did.ToString("X4") + " risulta scritto");
+                        return;
+                    }
+                }
+                throw new CodingError("blocco 0x" + did.ToString("X4") + " non scritto (" + Why(x) + ")");
+            }
+            byte[]? check = Read(did, "rileggi 0x" + did.ToString("X4"));
+            if (check == null || !check.SequenceEqual(data))
+            {
+                throw new CodingError("blocco 0x" + did.ToString("X4") + " scritto ma la rilettura non coincide");
+            }
+        }
+
+        /// <summary>Writes and reads back every block; stops at the first refusal or silence. Returns the DIDs written.</summary>
         public List<int> Write(List<(int did, byte[] data)> blocks)
         {
-            _log("Scrittura di " + blocks.Count + " blocchi (il timbro 0x" + Coding.CpsDid.ToString("X4") + " per ultimo):");
+            _log("Scrittura di " + blocks.Count + " blocchi:");
             (int first, byte[] firstData) = blocks[0];
             byte[]? now = Read(first, "contenuto attuale di 0x" + first.ToString("X4"));
             _log("  0x" + first.ToString("X4") + " sulla MGU adesso: " + (now == null ? "non leggibile" : now.SequenceEqual(firstData) ? "uguale al backup" : now.Length + " byte, diverso dal backup"));
             var written = new List<int>();
             foreach ((int did, byte[] data) in blocks)
             {
-                bool retried = false;
-                while (true)
+                try
                 {
-                    TesterPresent(true);
-                    byte[] req = new byte[] { 0x2E, (byte)(did >> 8), (byte)(did & 0xFF) }.Concat(data).ToArray();
-                    Reply? x = Send(req, "scrivi 0x" + did.ToString("X4") + ", " + data.Length + " byte", WriteTimeoutMs);
-                    if (Positive(x, req))
-                    {
-                        break;
-                    }
-                    if (x == null)
-                    {
-                        byte[]? back = Read(did, "rileggi 0x" + did.ToString("X4") + " dopo il silenzio");
-                        if (back != null && back.SequenceEqual(data))
-                        {
-                            _log("  la MGU non ha risposto ma 0x" + did.ToString("X4") + " risulta scritto");
-                            break;
-                        }
-                        if (!retried && !CodingModeSet)
-                        {
-                            retried = true;
-                            _log("  nessuna risposta e blocco non scritto: riprovo in modalità codifica");
-                            EnterCodingMode();
-                            continue;
-                        }
-                    }
-                    string why = x == null ? "nessuna risposta" : x.Unreachable ? "MGU non raggiungibile" : "rifiuto " + Nrc(x.X!.Nrc);
-                    throw new CodingError("blocco 0x" + did.ToString("X4") + " non scritto (" + why + "); " + written.Count + " blocchi scritti prima");
+                    WriteOne(did, data);
                 }
-                byte[]? check = Read(did, "rileggi 0x" + did.ToString("X4"));
-                if (check == null || !check.SequenceEqual(data))
+                catch (CodingError e)
                 {
-                    throw new CodingError("blocco 0x" + did.ToString("X4") + " scritto ma la rilettura non coincide");
+                    throw new CodingError(e.Message + "; " + written.Count + " blocchi scritti prima");
                 }
                 written.Add(did);
             }
@@ -603,22 +616,62 @@ namespace MguPlus.Core
             return written;
         }
 
-        /// <summary>Always, also after an error: application mode and reset.</summary>
+        /// <summary>31 01 0F 01: the MGU checks and closes the coding. Any status bytes must be zero.</summary>
+        public void FinalizeCoding()
+        {
+            _log("Finalizzazione della codifica:");
+            Reply? x = Send(ReqFinalize, "finalizzazione codifica", WriteTimeoutMs);
+            if (!Positive(x, ReqFinalize))
+            {
+                throw new CodingError("finalizzazione della codifica non confermata (" + Why(x) + ")");
+            }
+            byte[] data = x!.X!.Data;
+            if (data.Length < 4 || data[1] != ReqFinalize[1] || data[2] != ReqFinalize[2] || data[3] != ReqFinalize[3])
+            {
+                throw new CodingError("finalizzazione della codifica non confermata (risposta inattesa)");
+            }
+            byte[] status = data.Skip(4).ToArray();
+            if (status.Any(b => b != 0))
+            {
+                throw new CodingError("la MGU non ha accettato la codifica alla finalizzazione (stato " + Hex.Spaced(status) + ")");
+            }
+            _log("  finalizzazione confermata");
+        }
+
+        /// <summary>2E 37 FE: VIN pairing, after the finalize.</summary>
+        public void Stamp(byte[] data)
+        {
+            _log("Abbinamento VIN (0x" + Coding.CpsDid.ToString("X4") + "):");
+            WriteOne(Coding.CpsDid, data);
+            _log("  abbinamento scritto e riletto");
+        }
+
+        /// <summary>Always, also after an error: reset.</summary>
         public void Leave()
         {
-            _log("Uscita dalla codifica:");
+            _log("Riavvio della MGU:");
             try
             {
-                if (CodingModeSet)
-                {
-                    Send(ReqSetApplicationMode, "setApplicationMode");
-                }
                 Reset();
             }
             catch (Exception e) when (e is HsfzError || e is System.Net.Sockets.SocketException || e is IOException)
             {
-                _log("  uscita non completata: " + e.Message + " (riavviare la head unit tenendo premuta la manopola)");
+                _log("  riavvio non completato: " + e.Message + " (riavviare la head unit tenendo premuta la manopola)");
             }
+        }
+
+        /// <summary>14 FF FF FF: clears the MGU's faults left by the flash and the missing coding.</summary>
+        public bool ClearDtc()
+        {
+            _log("Cancellazione errori MGU:");
+            Reply? x = Send(ReqClearDtc, "cancella errori", WriteTimeoutMs);
+            if (Positive(x, ReqClearDtc))
+            {
+                _log("  errori cancellati");
+                return true;
+            }
+            _log("  cancellazione non confermata (" + Why(x) + "): non blocca il ripristino");
+            return false;
         }
     }
 }

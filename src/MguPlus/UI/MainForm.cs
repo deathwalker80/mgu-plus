@@ -444,10 +444,10 @@ namespace MguPlus.UI
             _cbUniqueKey.Dock = DockStyle.Top;
             Label warn = Note(L.T("Il flash cancella la codifica e gli abbinamenti Digital Key: prima il backup "
                     + "(il programma lo propone da solo), dopo il ripristino. Il ripristino è "
-                    + "sperimentale: tieni a portata BimmerCode o E-Sys.",
+                    + "sperimentale: tieni a portata E-Sys e il file .ncd del backup.",
                     "The flash erases the coding and the Digital Key pairings: backup first (the "
                     + "program offers it by itself), restore afterwards. The restore is experimental: "
-                    + "keep BimmerCode or E-Sys at hand."), Theme.Warn);
+                    + "keep E-Sys and the backup's .ncd file at hand."), Theme.Warn);
             var body = new Panel { BackColor = Theme.Panel };
             body.Controls.Add(warn);
             body.Controls.Add(_cbUniqueKey);
@@ -458,6 +458,7 @@ namespace MguPlus.UI
                 Action(L.T("Flash + Apri SSH", "Flash + Open SSH"), "primary", DoFlash),
                 Action(L.T("Apri SSH", "Open SSH"), "secondary", DoEnable),
                 Action(L.T("Correggi chiave", "Fix key"), "secondary", DoFixKey),
+                Action(L.T("Esci da programmazione", "Exit programming"), "secondary", DoExitProg),
                 Action(L.T("Disattiva SSH", "Disable SSH"), "danger", DoDisable));
         }
 
@@ -469,8 +470,8 @@ namespace MguPlus.UI
             _codingInfo.Margin = new Padding(0, 0, 0, 8);
             form.Controls.Add(FormLabel("Backup"), 0, 0);
             form.Controls.Add(_codingInfo, 1, 0);
-            Label warn = Note(L.T("Il ripristino è sperimentale: tieni a portata BimmerCode o E-Sys.",
-                "The restore is experimental: keep BimmerCode or E-Sys at hand."), Theme.Warn);
+            Label warn = Note(L.T("Il ripristino è sperimentale: tieni a portata E-Sys e il file .ncd che il backup salva nella sua cartella.",
+                "The restore is experimental: keep E-Sys and the .ncd file the backup saves in its folder at hand."), Theme.Warn);
             var body = new Panel { BackColor = Theme.Panel };
             body.Controls.Add(warn);
             body.Controls.Add(form);
@@ -1214,11 +1215,17 @@ namespace MguPlus.UI
                 L.T("La head unit entra in modalità di programmazione e si riavvia.\n\n"
                     + "Sull'unità verrà scritto il VIN " + vin + ".\n\n"
                     + "Il flash cancella la codifica (CAFD), alcune impostazioni e gli abbinamenti Digital Key. "
-                    + "Hai fatto il backup della codifica?\n\nContinuare?",
+                    + "Hai fatto il backup della codifica?\n\n"
+                    + "Auto con impianto Harman Kardon o Bowers & Wilkins: la configurazione audio sta nella codifica. "
+                    + "Se dopo il flash la codifica non torna completa, il suono peggiora e compaiono gli errori B7F87B "
+                    + "(configurazione audio incoerente) e B7F500 (microfono non calibrato, si risolve solo con ISTA).\n\nContinuare?",
                     "The head unit enters programming mode and restarts.\n\n"
                     + "The VIN " + vin + " will be written to the unit.\n\n"
                     + "The flash erases the coding (CAFD), some settings and the Digital Key pairings. "
-                    + "Did you back up the coding?\n\nContinue?"), true))
+                    + "Did you back up the coding?\n\n"
+                    + "Cars with Harman Kardon or Bowers & Wilkins audio: the audio configuration lives in the coding. "
+                    + "If the coding does not come back complete after the flash, the sound gets worse and the faults B7F87B "
+                    + "(audio configuration inconsistent) and B7F500 (microphone not calibrated, fixed only with ISTA) appear.\n\nContinue?"), true))
             {
                 return;
             }
@@ -1274,10 +1281,10 @@ namespace MguPlus.UI
                 if (Ask(L.T("Accesso SSH completato", "SSH access done"),
                     L.T("Root SSH attivo. Il flash ha cancellato la codifica della head unit.\n\n"
                         + "Ripristinarla adesso dal backup (sperimentale)?\n\n"
-                        + "No = la ripristini tu con BimmerCode o E-Sys.",
+                        + "No = la ripristini tu con E-Sys dal file .ncd del backup.",
                         "Root SSH active. The flash erased the head unit coding.\n\n"
                         + "Restore it now from the backup (experimental)?\n\n"
-                        + "No = you restore it yourself with BimmerCode or E-Sys.")))
+                        + "No = you restore it yourself with E-Sys from the backup's .ncd file.")))
                 {
                     Run(Argv("coding-restore", CommonArgs()), "coding-restore", (r, s) => RestoreDone(r),
                         L.T("Ripristino della codifica in corso: non scollegare il cavo e non spegnere l'auto…",
@@ -1289,10 +1296,10 @@ namespace MguPlus.UI
             {
                 Info(L.T("Accesso SSH completato", "SSH access done"),
                     L.T("Root SSH attivo.\n\nIl flash ha cancellato la codifica della head unit: ripristinala adesso con "
-                        + "BimmerCode o E-Sys e riavvia la head unit.\n\n"
+                        + "E-Sys e riavvia la head unit.\n\n"
                         + "Quando la MGU è di nuovo accesa, premi “Installa / Aggiorna”.",
                         "Root SSH active.\n\nThe flash erased the head unit coding: restore it now with "
-                        + "BimmerCode or E-Sys and restart the head unit.\n\n"
+                        + "E-Sys and restart the head unit.\n\n"
                         + "When the MGU is on again, press “Install / Update”."));
             }
             DoCheck();
@@ -1345,12 +1352,14 @@ namespace MguPlus.UI
             }
             if (!Ask(L.T("Ripristino codifica (sperimentale)", "Coding restore (experimental)"),
                 L.T("Riscrive sulla MGU la codifica dell'ultimo backup di questo VIN, blocco per blocco, rileggendo "
-                    + "ogni blocco. Si ferma al primo rifiuto della MGU e alla fine la riavvia.\n\n"
-                    + "È SPERIMENTALE: tieni a portata BimmerCode o E-Sys. Nel caso peggiore la MGU resta senza "
+                    + "ogni blocco, poi la finalizza, abbina il VIN e la riavvia. Dopo il riavvio rilegge i blocchi e "
+                    + "cancella gli errori della MGU. Si ferma al primo rifiuto senza ripetere la scrittura.\n\n"
+                    + "È SPERIMENTALE: tieni a portata E-Sys e il file .ncd del backup. Nel caso peggiore la MGU resta senza "
                     + "codifica, come dopo il flash.\n\nContinuare?",
                     "Writes the coding of the latest backup of this VIN back to the MGU, block by block, reading "
-                    + "every block back. It stops at the first refusal of the MGU and restarts it at the end.\n\n"
-                    + "It is EXPERIMENTAL: keep BimmerCode or E-Sys at hand. In the worst case the MGU stays without "
+                    + "every block back, then finalizes it, pairs the VIN and restarts it. After the restart it reads the "
+                    + "blocks back and clears the MGU's faults. It stops at the first refusal without repeating the write.\n\n"
+                    + "It is EXPERIMENTAL: keep E-Sys and the backup's .ncd file at hand. In the worst case the MGU stays without "
                     + "coding, as after the flash.\n\nContinue?"), true))
             {
                 return;
@@ -1365,24 +1374,28 @@ namespace MguPlus.UI
             string title = L.T("Ripristino codifica", "Coding restore");
             if (rc == 0)
             {
-                Info(title, L.T("Codifica ripristinata: la MGU riporta di nuovo la sua CAFD.\n\n"
+                Info(title, L.T("Codifica ripristinata: la MGU riporta di nuovo la sua CAFD e i blocchi riletti dopo il riavvio "
+                    + "sono identici al backup.\n\n"
                     + "Quando la MGU è riaccesa controlla lingua, retrocamera e menu, poi premi “Installa / Aggiorna”.",
-                    "Coding restored: the MGU reports its CAFD again.\n\n"
+                    "Coding restored: the MGU reports its CAFD again and the blocks read after the restart are identical "
+                    + "to the backup.\n\n"
                     + "When the MGU is on again check language, reverse camera and menus, then press “Install / Update”."));
             }
             else if (rc == Tool.ExitCodingPartial)
             {
-                WarnBox(title, L.T("I blocchi sono stati scritti, ma la MGU non riporta ancora la sua CAFD.\n\n"
-                    + "Completa con E-Sys (o BimmerCode) e conserva il registro in data\\logs: serve a migliorare il ripristino.",
-                    "The blocks were written, but the MGU does not report its CAFD yet.\n\n"
-                    + "Finish with E-Sys (or BimmerCode) and keep the log in data\\logs: it helps to improve the restore."));
+                WarnBox(title, L.T("I blocchi sono stati scritti, ma la MGU non riporta ancora la sua CAFD o i blocchi riletti "
+                    + "dopo il riavvio non coincidono col backup.\n\n"
+                    + "Completa con E-Sys dal file .ncd del backup e conserva il registro in data\\logs: serve a migliorare il ripristino.",
+                    "The blocks were written, but the MGU does not report its CAFD yet or the blocks read after the restart "
+                    + "differ from the backup.\n\n"
+                    + "Finish with E-Sys from the backup's .ncd file and keep the log in data\\logs: it helps to improve the restore."));
             }
             else
             {
                 ErrorBox(title, L.T("Il ripristino si è fermato: il motivo è nel registro.\n\n"
-                    + "Ripristina con BimmerCode o E-Sys e conserva il registro in data\\logs.",
+                    + "Ripristina con E-Sys dal file .ncd del backup e conserva il registro in data\\logs.",
                     "The restore stopped: the reason is in the log.\n\n"
-                    + "Restore with BimmerCode or E-Sys and keep the log in data\\logs."));
+                    + "Restore with E-Sys from the backup's .ncd file and keep the log in data\\logs."));
             }
             DoCheck();
         }
@@ -1422,6 +1435,24 @@ namespace MguPlus.UI
                 return;
             }
             Run(Argv("disable", CommonArgs()), "disable", (rc, s) => DoCheck());
+        }
+
+        /// <summary>Recovery for a unit stuck on the blue programming screen after a failed flash (exit-prog).</summary>
+        private void DoExitProg()
+        {
+            if (!Ask(L.T("Uscire dalla modalità di programmazione?", "Exit programming mode?"),
+                L.T("Da usare se la head unit è rimasta sullo schermo blu di programmazione dopo un flash non riuscito.\n\n"
+                    + "Manda la chiusura della programmazione (31 01 0F 0C 00), la routine di fine programmazione (31 01 10 0F) "
+                    + "e il riavvio (11 01), come alla fine di un flash. Non scrive nulla. La head unit torna dopo circa 30 secondi.\n\n"
+                    + "Continuare?",
+                    "Use it if the head unit stayed on the blue programming screen after a failed flash.\n\n"
+                    + "Sends the end of programming (31 01 0F 0C 00), the finish-programming routine (31 01 10 0F) and the "
+                    + "restart (11 01), as at the end of a flash. It writes nothing. The head unit comes back after about 30 seconds.\n\n"
+                    + "Continue?")))
+            {
+                return;
+            }
+            Run(Argv("exit-prog", CommonArgs()), "exit-prog", (rc, s) => DoCheck());
         }
 
         private void DoStore()
@@ -1472,11 +1503,13 @@ namespace MguPlus.UI
             {
                 WarnBox(L.T("Store non installato", "Store not installed"),
                     L.T("L'installer si è fermato prima di cambiare qualsiasi cosa.\n\n"
-                        + "Se il registro dice che manca la codifica (normale dopo un flash): ripristinala con BimmerCode "
-                        + "o E-Sys, riavvia la head unit, poi premi di nuovo “Installa / Aggiorna”.",
+                        + "Se il registro dice che manca la codifica (normale dopo un flash): ripristinala (Codifica > "
+                        + "Ripristina, oppure E-Sys dal file .ncd), poi spegni il quadro, aspetta che lo schermo si spenga, "
+                        + "riaccendi e premi di nuovo “Installa / Aggiorna”.",
                         "The installer stopped before changing anything.\n\n"
-                        + "If the log says the coding is missing (normal after a flash): restore it with BimmerCode "
-                        + "or E-Sys, restart the head unit, then press “Install / Update” again."));
+                        + "If the log says the coding is missing (normal after a flash): restore it (Coding > Restore, or "
+                        + "E-Sys from the .ncd file), then switch the ignition off, wait for the screen to go dark, switch it "
+                        + "on and press “Install / Update” again."));
             }
             else
             {
@@ -1774,9 +1807,9 @@ namespace MguPlus.UI
             if (up.Beta)
             {
                 text += L.T("\n\nATTENZIONE: è una versione BETA, non ancora provata in auto. Usala solo se puoi "
-                    + "rimediare da solo (BimmerCode / E-Sys) se qualcosa va storto.",
+                    + "rimediare da solo (E-Sys) se qualcosa va storto.",
                     "\n\nWARNING: this is a BETA version, not yet tested in a car. Use it only if you can "
-                    + "fix things yourself (BimmerCode / E-Sys) if something goes wrong.");
+                    + "fix things yourself (E-Sys) if something goes wrong.");
             }
             if (!Ask(L.T("Aggiornamento disponibile", "Update available"),
                 text + L.T("\n\nScarico, controllo lo SHA-256 e riavvio il programma aggiornato?", "\n\nDownload, check the SHA-256 and restart the updated program?"), up.Beta))

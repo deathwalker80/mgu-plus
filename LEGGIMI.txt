@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.0.0
+﻿MGU Plus  -  versione 2.1.0
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.0.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.1.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -26,7 +26,8 @@ COSA SERVE
 - Cavo ENET collegato alla presa OBD dell'auto e alla porta di rete del PC.
 - Internet sul PC (va benissimo il Wi-Fi: il cavo ENET resta per l'auto).
 - Auto parcheggiata, alimentazione stabile (motore acceso o caricabatterie).
-- BimmerCode o E-Sys per ripristinare la codifica dopo il flash.
+- E-Sys a portata di mano, per ripristinare la codifica dal file .ncd del backup
+  se il ripristino del programma si ferma.
 
 
 LA FINESTRA
@@ -61,12 +62,15 @@ PRIMA VOLTA SU UN'AUTO (non ancora rootata)
 4. Scegli il "Tipo MGU" (ID7 = software 030.xxx). Se non sei sicuro, FERMATI.
 5. Premi "Flash + Apri SSH". Se per quel VIN non c'è un backup della codifica,
    il programma lo fa prima da solo (sola lettura, in data\preflight).
-   Copialo anche fuori dal PC. Un backup con BimmerCode in più non guasta.
+   Nella cartella del backup c'e' anche il file CAFD_....ncd: e' la codifica
+   nel formato di E-Sys. Copia la cartella anche fuori dal PC.
    Non scollegare nulla fino alla fine: il flash cancella la codifica e gli
    abbinamenti Digital Key.
 6. Alla fine il programma propone di ripristinare la codifica dal backup
-   (SPERIMENTALE, anche con "Ripristina" nella pagina 3 Codifica). Se si ferma o la MGU
-   non riporta la sua CAFD, ripristina con BimmerCode o E-Sys e conserva il
+   (SPERIMENTALE, anche con "Ripristina" nella pagina 3 Codifica): riscrive i
+   blocchi, finalizza la codifica, abbina il VIN, riavvia la MGU, rilegge i
+   blocchi e cancella gli errori della MGU. Se si ferma o la MGU non riporta la
+   sua CAFD, ripristina con E-Sys dal file .ncd del backup e conserva il
    registro in data\logs.
 7. Riavviata la MGU, controlla lingua, retrocamera e menu.
 8. Premi "Installa / Aggiorna" e, alla domanda, rispondi Sì al riavvio della MGU.
@@ -85,12 +89,19 @@ possono fare solo le operazioni su SSH già attivo (Store, riavvio, verifica).
 
 SE QUALCOSA NON VA
 ------------------
-- "Manca la codifica della head unit": ripristinala con BimmerCode / E-Sys,
-  riavvia la head unit e premi di nuovo "Installa / Aggiorna".
+- "Manca la codifica della head unit": ripristinala (pagina 3 Codifica >
+  "Ripristina", oppure E-Sys dal file .ncd del backup), spegni e riaccendi il
+  quadro e premi di nuovo "Installa / Aggiorna".
   L'installer si ferma PRIMA di toccare qualsiasi cosa.
 - "Nessun gateway ENET ha risposto": cavo, modalità diagnosi, avvio come
   amministratore.
 - "Chiave rifiutata": prova "Apri SSH", poi "Correggi chiave" (rifà il flash).
+- La MGU e' rimasta sullo schermo blu di programmazione dopo un flash non
+  riuscito: pagina 2 Accesso SSH > "Esci da programmazione" (non scrive nulla,
+  chiude la programmazione e riavvia la MGU).
+- Il flash si ferma con "the head unit refused to enter programming mode": la
+  MGU non accetta la modalita' di programmazione, quasi sempre per tensione
+  bassa. Collega un caricabatterie e riprova.
 - La chiave SSH di root la gestisce il programma da solo: è quella contenuta
   nell'immagine di debug (dentro il programma) e dopo il flash viene salvata anche in
   data\enrollments\<VIN>\. Non va scelta né copiata.

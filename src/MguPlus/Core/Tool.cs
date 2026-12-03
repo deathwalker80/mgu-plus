@@ -246,6 +246,10 @@ namespace MguPlus.Core
                         return StoreRemove();
                     case "coding-restore":
                         return CodingRestore();
+                    case "enter-prog":
+                        return EnterProg();
+                    case "exit-prog":
+                        return ExitProg();
                     default:
                         return Enable();
                 }
@@ -437,7 +441,7 @@ namespace MguPlus.Core
                 return ExitError;
             }
             L("Done. Copy this folder off the machine before flashing.");
-            L("After flashing, re-code HU_MGU by vehicle order (E-Sys/BimmerCode); see RESTORE.txt in the folder.");
+            L("After flashing, restore the coding with Coding > Restore, or with E-Sys from the .ncd file in the folder; see RESTORE.txt.");
             return ExitOk;
         }
 
@@ -812,12 +816,14 @@ namespace MguPlus.Core
                 L("DONE: dry run, nothing sent to the head unit.");
                 return ExitOk;
             }
-            if (result.CafdSet)
+            if (result.CafdSet && result.Verified)
             {
-                L("DONE: coding restored (" + result.Written + " blocks) and the head unit reports CAFD " + result.CafdAfter + ".");
+                L("DONE: coding restored (" + result.Written + " blocks, read back identical after the restart) and the head unit reports CAFD "
+                    + result.CafdAfter + (result.DtcCleared ? "" : "; its fault memory was not cleared") + ".");
                 return ExitOk;
             }
-            L("WARNING: " + result.Written + " blocks written, but the head unit still reports CAFD " + result.CafdAfter + ": finish with E-Sys (CAFD injection) and keep the session log.");
+            L("WARNING: " + result.Written + " blocks written, but " + (!result.CafdSet ? "the head unit still reports CAFD " + result.CafdAfter
+                : "the blocks read after the restart differ from the backup") + ": finish with E-Sys from the saved NCD and keep the session log.");
             return ExitCodingPartial;
         }
 
@@ -1311,6 +1317,55 @@ namespace MguPlus.Core
         private static byte[] LoginKeyFileBytes()
         {
             return Encoding.ASCII.GetBytes(Identity.FromPem(Assets.Raw(5)).AuthorizedKey() + "\n");
+        }
+
+        /// <summary>
+        /// Puts the MGU in the programming session by replaying the proven flash preamble up to 10 02 and stopping there:
+        /// no SecurityAccess, no flash write, no VIN (upstream b1fca08).
+        /// </summary>
+        private int EnterProg()
+        {
+            Connect();
+            Contract c = FlashData.Contracts[_args.Arch];
+            byte[] material = Assets.Raw(c.Asset);
+            string vin = _args.Vin ?? _vin ?? "WBA00000000000000";
+            FlashData data = FlashData.Build(_args.Arch, vin, material);
+            int progIndex = data.Frames.FindIndex(f => f.Payload.Length == 2 && f.Payload[0] == 0x10 && f.Payload[1] == 0x02);
+            if (progIndex < 0)
+            {
+                throw new FlashError("No programming-session (10 02) frame found in the " + _args.Arch + " contract.");
+            }
+            L("Entering programming mode via the proven " + data.Label + " preamble (frames 1-" + (progIndex + 1) + ": extended session, DTC off, "
+                + "communication control, programming-precondition routines, ECU reset, readiness wait, then 10 02). No flash write, no SecurityAccess "
+                + "and no VIN are sent - it stops the moment the programming session is entered.");
+            var engine = new FlashEngine(_client!, null, () => (_svk != null && _svk.IsSupportedMgu) || _args.Force);
+            string? lastLine = null;
+            void progress(int human, int count, int percent, int part, string kind, string text)
+            {
+                string line = "Frame " + human + "/" + count + "; " + kind + "; " + text;
+                if (lastLine != line)
+                {
+                    L(line);
+                    lastLine = line;
+                }
+            }
+            FlashResult result = engine.Run(data, progress, progIndex);
+            L(result.Summary());
+            L("The MGU is now in the programming session (blue programming screen). With no further traffic it falls back to normal after a few "
+                + "seconds; to leave it and reboot to normal operation now, run \"exit-prog\".");
+            return ExitOk;
+        }
+
+        /// <summary>Leaves programming mode the way the flash tail does and reboots the unit (upstream b1fca08).</summary>
+        private int ExitProg()
+        {
+            Connect();
+            L("Leaving programming mode the way the flash tail does: deactivate programming (31 01 0F 0C 00), finish-programming routine "
+                + "(31 01 10 0F), then ECU reset (11 01)...");
+            Dictionary<string, string> status = Diag.ExitProgramming(_client!);
+            L("Programming mode off: " + status["prog_mode_off"] + " | finish: " + status["finish"] + " | ECU reset: " + status["reset"]);
+            L("The MGU reboots into normal operation; give it about 30 s to come back, then run \"check\" to confirm it is off the blue screen.");
+            return ExitOk;
         }
 
         private void DoFlash(bool addKey)
