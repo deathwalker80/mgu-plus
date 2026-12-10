@@ -39,10 +39,13 @@ namespace MguPlus.Core
             + "The flash invalidates the CAFD coding. Put it back with:\n"
             + "  1. MGU Plus, Coding > Restore: writes these blocks back over ENET (coding session, M7F1 key,\n"
             + "     finalize, VIN pairing, restart) and reads them back after the restart.\n"
-            + "  2. E-Sys (or BimmerUtility / Autel): load the .ncd file above and code HU_MGU with it. Prefer\n"
-            + "     E-Sys to BimmerCode: on some cars BimmerCode's restore does not write the full coding back\n"
-            + "     and reports no error.\n"
-            + "  3. If neither works: re-code HU_MGU by vehicle order (VO coding / \"code by FA\") with E-Sys.\n"
+            + "  2. E-Sys: if HU_MGU reports no CAFD (CAFD FFFFFFFF, normal after a flash), first inject the\n"
+            + "     CAFD of this backup (the CAFD line above), then code HU_MGU with the .ncd file above.\n"
+            + "     The .ncd alone does not apply while the CAFD is missing. Prefer E-Sys to BimmerCode: on some\n"
+            + "     cars BimmerCode's restore does not write the full coding back and reports no error.\n"
+            + "  3. If E-Sys refuses the saved CAFD (on iDrive 8 the flashed software can need another CAFD\n"
+            + "     version): code HU_MGU by vehicle order (VO coding / \"code by FA\") with E-Sys, then set your\n"
+            + "     personal changes again, using the .ncd file as the record of your coding.\n"
             + "Navigation maps are not coding (they live on a separate disk partition), so the flash does not\n"
             + "touch them. BMW Digital Key pairings and some personal settings are lost on a flash regardless.\n";
 

@@ -1,11 +1,19 @@
 <!-- prerelease -->
-## MGU Plus 2.1.0 (beta, da provare in auto)
+## MGU Plus 2.1.1 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.1.1
+- Ripristino a mano allineato al README di idrive7-8-ssh-root: se dopo il flash la CAFD risulta `FFFFFFFF`, in E-Sys prima si inserisce la CAFD del backup, poi si scrive il file `.ncd` (il solo `.ncd` senza CAFD non si applica). Se E-Sys rifiuta la CAFD salvata (su iDrive 8 il software del flash può volerne un'altra versione), si codifica HU_MGU da FA e si rifanno a mano le proprie modifiche. Aggiornati RESTORE.txt, finestre, messaggio dello Store e LEGGIMI.
+- Chiave SSH: con il VIN noto, se per quell'auto non c'è una chiave salvata, il programma non usa più quella di un'altra auto.
+- Riconoscimento automatico anche dell'hardware iDrive 7 `0000786A` e `0000786C` con software 030 (visti su G30 LCI e G05 X5 45e nelle issue di idrive7-8-ssh-root). Con software 036 resta da confermare a mano.
+- Ripristino della codifica: prima del riavvio legge la CAFD e la scrive nel registro (solo lettura, per capire subito se la MGU ha ripreso la codifica).
+- Programmazione rifiutata (`7F 10 22`): il messaggio non dice più "quasi sempre tensione bassa". È una condizione dell'auto (succede anche a motore acceso): indica `CheckProgrammingPreConditions (31 01 02 03)` in E-Sys per sapere quale manca, e ISTA per cancellare la modalità trasporto (errore 026300) se compare dopo il tentativo.
+- "Esci da programmazione": se la MGU resta sullo schermo blu, il flash si è fermato dopo aver cancellato il software e va riscritto con E-Sys; la funzione non cancella la modalità trasporto.
 
 ### Novità della 2.1.0
 - Ripristino della codifica riscritto sulla sequenza che la MGU accetta, la stessa del motore di ripristino dell'app di riferimento (MGU Store Manager Installator 1.8.2) e della cattura ENET di una codifica HU_MGU pubblicata da Bimmhacks: sessione estesa `10 03`, sessione di codifica `10 41`, accesso `27 01` / `27 02` con la chiave M7F1 del flash, scrittura e rilettura di ogni blocco `0x3000-0x303F`, finalizzazione `31 01 0F 01`, abbinamento VIN `2E 37 FE`, riavvio `11 01`. Dopo il riavvio rilegge tutti i blocchi e li confronta col backup, poi cancella gli errori della MGU (`14 FF FF FF`). Tolti il `3E 80` prima di ogni scrittura e il ripiego con setCodingMode. Senza sessione di codifica o senza accesso non scrive nulla; al primo rifiuto o silenzio si ferma senza ripetere la scrittura. Resta sperimentale finché non è provato su un'auto.

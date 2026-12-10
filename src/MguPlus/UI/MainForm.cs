@@ -1281,10 +1281,10 @@ namespace MguPlus.UI
                 if (Ask(L.T("Accesso SSH completato", "SSH access done"),
                     L.T("Root SSH attivo. Il flash ha cancellato la codifica della head unit.\n\n"
                         + "Ripristinarla adesso dal backup (sperimentale)?\n\n"
-                        + "No = la ripristini tu con E-Sys dal file .ncd del backup.",
+                        + "No = la ripristini tu con E-Sys (inserisci la CAFD del backup, poi scrivi il file .ncd: vedi RESTORE.txt).",
                         "Root SSH active. The flash erased the head unit coding.\n\n"
                         + "Restore it now from the backup (experimental)?\n\n"
-                        + "No = you restore it yourself with E-Sys from the backup's .ncd file.")))
+                        + "No = you restore it yourself with E-Sys (inject the backup's CAFD, then write the .ncd file: see RESTORE.txt).")))
                 {
                     Run(Argv("coding-restore", CommonArgs()), "coding-restore", (r, s) => RestoreDone(r),
                         L.T("Ripristino della codifica in corso: non scollegare il cavo e non spegnere l'auto…",
@@ -1296,10 +1296,10 @@ namespace MguPlus.UI
             {
                 Info(L.T("Accesso SSH completato", "SSH access done"),
                     L.T("Root SSH attivo.\n\nIl flash ha cancellato la codifica della head unit: ripristinala adesso con "
-                        + "E-Sys e riavvia la head unit.\n\n"
+                        + "E-Sys (CAFD del backup, poi file .ncd) e riavvia la head unit.\n\n"
                         + "Quando la MGU è di nuovo accesa, premi “Installa / Aggiorna”.",
                         "Root SSH active.\n\nThe flash erased the head unit coding: restore it now with "
-                        + "E-Sys and restart the head unit.\n\n"
+                        + "E-Sys (the backup's CAFD, then the .ncd file) and restart the head unit.\n\n"
                         + "When the MGU is on again, press “Install / Update”."));
             }
             DoCheck();
@@ -1385,17 +1385,17 @@ namespace MguPlus.UI
             {
                 WarnBox(title, L.T("I blocchi sono stati scritti, ma la MGU non riporta ancora la sua CAFD o i blocchi riletti "
                     + "dopo il riavvio non coincidono col backup.\n\n"
-                    + "Completa con E-Sys dal file .ncd del backup e conserva il registro in data\\logs: serve a migliorare il ripristino.",
+                    + "Completa con E-Sys (inserisci la CAFD del backup, poi scrivi il file .ncd: vedi RESTORE.txt) e conserva il registro in data\\logs: serve a migliorare il ripristino.",
                     "The blocks were written, but the MGU does not report its CAFD yet or the blocks read after the restart "
                     + "differ from the backup.\n\n"
-                    + "Finish with E-Sys from the backup's .ncd file and keep the log in data\\logs: it helps to improve the restore."));
+                    + "Finish with E-Sys (inject the backup's CAFD, then write the .ncd file: see RESTORE.txt) and keep the log in data\\logs: it helps to improve the restore."));
             }
             else
             {
                 ErrorBox(title, L.T("Il ripristino si è fermato: il motivo è nel registro.\n\n"
-                    + "Ripristina con E-Sys dal file .ncd del backup e conserva il registro in data\\logs.",
+                    + "Ripristina con E-Sys (inserisci la CAFD del backup, poi scrivi il file .ncd: vedi RESTORE.txt) e conserva il registro in data\\logs.",
                     "The restore stopped: the reason is in the log.\n\n"
-                    + "Restore with E-Sys from the backup's .ncd file and keep the log in data\\logs."));
+                    + "Restore with E-Sys (inject the backup's CAFD, then write the .ncd file: see RESTORE.txt) and keep the log in data\\logs."));
             }
             DoCheck();
         }
@@ -1444,10 +1444,14 @@ namespace MguPlus.UI
                 L.T("Da usare se la head unit è rimasta sullo schermo blu di programmazione dopo un flash non riuscito.\n\n"
                     + "Manda la chiusura della programmazione (31 01 0F 0C 00), la routine di fine programmazione (31 01 10 0F) "
                     + "e il riavvio (11 01), come alla fine di un flash. Non scrive nulla. La head unit torna dopo circa 30 secondi.\n\n"
+                    + "Se resta sullo schermo blu, il flash si è fermato dopo aver cancellato il software: questa funzione non basta, "
+                    + "il software va riscritto con E-Sys. Non cancella la modalità trasporto (errore 026300): quella si cancella con ISTA.\n\n"
                     + "Continuare?",
                     "Use it if the head unit stayed on the blue programming screen after a failed flash.\n\n"
                     + "Sends the end of programming (31 01 0F 0C 00), the finish-programming routine (31 01 10 0F) and the "
                     + "restart (11 01), as at the end of a flash. It writes nothing. The head unit comes back after about 30 seconds.\n\n"
+                    + "If it stays on the blue screen, the flash stopped after the software was erased: this function is not enough, "
+                    + "the software has to be written again with E-Sys. It does not clear transport mode (fault 026300): clear that with ISTA.\n\n"
                     + "Continue?")))
             {
                 return;
@@ -1504,11 +1508,11 @@ namespace MguPlus.UI
                 WarnBox(L.T("Store non installato", "Store not installed"),
                     L.T("L'installer si è fermato prima di cambiare qualsiasi cosa.\n\n"
                         + "Se il registro dice che manca la codifica (normale dopo un flash): ripristinala (Codifica > "
-                        + "Ripristina, oppure E-Sys dal file .ncd), poi spegni il quadro, aspetta che lo schermo si spenga, "
+                        + "Ripristina, oppure E-Sys: CAFD del backup e poi file .ncd), poi spegni il quadro, aspetta che lo schermo si spenga, "
                         + "riaccendi e premi di nuovo “Installa / Aggiorna”.",
                         "The installer stopped before changing anything.\n\n"
                         + "If the log says the coding is missing (normal after a flash): restore it (Coding > Restore, or "
-                        + "E-Sys from the .ncd file), then switch the ignition off, wait for the screen to go dark, switch it "
+                        + "E-Sys: the backup's CAFD, then the .ncd file), then switch the ignition off, wait for the screen to go dark, switch it "
                         + "on and press “Install / Update” again."));
             }
             else

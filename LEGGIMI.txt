@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.1.0
+﻿MGU Plus  -  versione 2.1.1
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.1.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.1.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -26,7 +26,7 @@ COSA SERVE
 - Cavo ENET collegato alla presa OBD dell'auto e alla porta di rete del PC.
 - Internet sul PC (va benissimo il Wi-Fi: il cavo ENET resta per l'auto).
 - Auto parcheggiata, alimentazione stabile (motore acceso o caricabatterie).
-- E-Sys a portata di mano, per ripristinare la codifica dal file .ncd del backup
+- E-Sys a portata di mano, per ripristinare la codifica (CAFD del backup, poi file .ncd)
   se il ripristino del programma si ferma.
 
 
@@ -70,8 +70,11 @@ PRIMA VOLTA SU UN'AUTO (non ancora rootata)
    (SPERIMENTALE, anche con "Ripristina" nella pagina 3 Codifica): riscrive i
    blocchi, finalizza la codifica, abbina il VIN, riavvia la MGU, rilegge i
    blocchi e cancella gli errori della MGU. Se si ferma o la MGU non riporta la
-   sua CAFD, ripristina con E-Sys dal file .ncd del backup e conserva il
-   registro in data\logs.
+   sua CAFD, ripristina con E-Sys: se la CAFD risulta FFFFFFFF inserisci prima
+   la CAFD del backup, poi scrivi il file .ncd (il solo .ncd senza CAFD non si
+   applica). Se E-Sys rifiuta la CAFD salvata (su iDrive 8 il software del
+   flash puo' volere un'altra versione), codifica HU_MGU da FA e rifai a mano le
+   tue modifiche. Conserva il registro in data\logs.
 7. Riavviata la MGU, controlla lingua, retrocamera e menu.
 8. Premi "Installa / Aggiorna" e, alla domanda, rispondi Sì al riavvio della MGU.
    L'icona dello Store compare tra le app dell'auto.
@@ -90,7 +93,7 @@ possono fare solo le operazioni su SSH già attivo (Store, riavvio, verifica).
 SE QUALCOSA NON VA
 ------------------
 - "Manca la codifica della head unit": ripristinala (pagina 3 Codifica >
-  "Ripristina", oppure E-Sys dal file .ncd del backup), spegni e riaccendi il
+  "Ripristina", oppure E-Sys: CAFD del backup, poi file .ncd), spegni e riaccendi il
   quadro e premi di nuovo "Installa / Aggiorna".
   L'installer si ferma PRIMA di toccare qualsiasi cosa.
 - "Nessun gateway ENET ha risposto": cavo, modalità diagnosi, avvio come
@@ -98,10 +101,19 @@ SE QUALCOSA NON VA
 - "Chiave rifiutata": prova "Apri SSH", poi "Correggi chiave" (rifà il flash).
 - La MGU e' rimasta sullo schermo blu di programmazione dopo un flash non
   riuscito: pagina 2 Accesso SSH > "Esci da programmazione" (non scrive nulla,
-  chiude la programmazione e riavvia la MGU).
+  chiude la programmazione e riavvia la MGU). Se dopo circa 30 secondi e'
+  ancora sullo schermo blu, il flash si e' fermato dopo aver cancellato il
+  software: "Esci da programmazione" non basta, il software va riscritto con
+  E-Sys.
 - Il flash si ferma con "the head unit refused to enter programming mode": la
-  MGU non accetta la modalita' di programmazione, quasi sempre per tensione
-  bassa. Collega un caricabatterie e riprova.
+  MGU non accetta la modalita' di programmazione (rifiuto 7F 10 22). Non e'
+  il programma: e' una condizione dell'auto. Prima prova con caricabatterie o
+  motore acceso. Se resta (succede anche a motore acceso, spesso con I-Step
+  vecchio), in E-Sys lancia CheckProgrammingPreConditions (31 01 02 03) su
+  HU_MGU: dice quale condizione manca; anche E-Sys e ISTA si fermano allo
+  stesso punto. Aggiornare l'I-Step puo' risolvere, non e' garantito.
+  Se dopo il tentativo l'auto segnala la modalita' trasporto (errore 026300),
+  cancellala con ISTA: "Esci da programmazione" non la tocca.
 - La chiave SSH di root la gestisce il programma da solo: è quella contenuta
   nell'immagine di debug (dentro il programma) e dopo il flash viene salvata anche in
   data\enrollments\<VIN>\. Non va scelta né copiata.

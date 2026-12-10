@@ -48,6 +48,10 @@ def cases():
         svk_payload([(1, 0x6A10, 2, 0, 0), (6, 0x3F36, 36, 3, 1), (8, 0x1111, 36, 3, 1), (13, 0x2222, 36, 3, 1)]),
         # MGU BTLD, unknown hardware, software 030
         svk_payload([(1, 0x7000, 1, 0, 0), (6, 0x3F36, 30, 1, 1)]),
+        # ID7 hardware 786A / 786C with software 030 (recognised), and 786C with software 036 (not ID7)
+        svk_payload([(1, 0x786A, 1, 1, 4), (6, 0x3F36, 30, 16, 6), (8, 0x1234, 30, 16, 2)]),
+        svk_payload([(1, 0x786C, 1, 1, 4), (6, 0x3F36, 30, 16, 6), (8, 0x1234, 30, 16, 2)]),
+        svk_payload([(1, 0x786C, 1, 1, 4), (6, 0x3F36, 36, 3, 1)]),
         # NBT EVO
         svk_payload([(1, 0x1A2B, 1, 0, 0), (6, 0x1275, 9, 0, 0), (8, 0x9999, 9, 0, 0)]),
         # no BTLD, SWFL major 36

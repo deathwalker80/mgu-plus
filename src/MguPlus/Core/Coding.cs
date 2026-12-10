@@ -329,6 +329,15 @@ namespace MguPlus.Core
                 written = r.Write(blocks);
                 r.FinalizeCoding();
                 r.Stamp(stamp);
+                // before the reset, with the link still up: does the MGU already report a CAFD again?
+                try
+                {
+                    log("CAFD letta prima del riavvio: " + CafdOf(readSvk(client), "nessuna"));
+                }
+                catch (Exception e)
+                {
+                    log("CAFD non letta prima del riavvio: " + e.Message);
+                }
             }
             finally
             {

@@ -380,7 +380,7 @@ namespace MguPlus.Core
             }
             else if (result == ExitRefused && lines.Any(l => l.Contains(LineCoding)))
             {
-                log("STOPPED: the head unit's coding is missing (normal after a flash). Restore it (Coding > Restore, or E-Sys from the backup's .ncd file), switch the ignition off and on again, then press Install Store again.");
+                log("STOPPED: the head unit's coding is missing (normal after a flash). Restore it (Coding > Restore, or E-Sys: the backup's CAFD, then the .ncd file), switch the ignition off and on again, then press Install Store again.");
             }
             else if (result == ExitRefused)
             {

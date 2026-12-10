@@ -64,7 +64,11 @@ class Svk:
         return ', '.join((str(r) for r in self.records))
 
 ID7_BTLD = '00003F36'          # il bootloader della MGU iDrive 7 (anche ID8 BDC3, per i dati finora)
-MGU18_HWEL_PREFIX = '00005F3'  # hardware MGU18 (iDrive 7): visto 00005F31, 00005F32
+MGU18_HWEL_PREFIX = '00005F3'
+# Other iDrive 7 MGU hardware seen on real cars with BTLD 00003F36 and the 030 software
+# train: 0000786A (G30 LCI, idrive7-8-ssh-root #70 and #71) and 0000786C (G05 X5 45e, #86).
+# Recognised as ID7 only together with software 030.
+ID7_HWEL_030 = ('0000786A', '0000786C')  # hardware MGU18 (iDrive 7): visto 00005F31, 00005F32
 
 
 def detect_variant(svk):
@@ -103,6 +107,12 @@ def detect_variant(svk):
                 'it': 'MGU iDrive 7 (MGU18, hardware %s, software %s): variante impostata in automatico.'
                       % (hwel_hex, sw or '?'),
                 'en': 'MGU iDrive 7 (MGU18, hardware %s, software %s): variant set automatically.'
+                      % (hwel_hex, sw or '?')}
+    if is_known_mgu and hwel_hex in ID7_HWEL_030 and major == 30:
+        return {'code': 'id7', 'family': 'id7', 'confidence': 'sure', 'software': sw,
+                'it': 'MGU iDrive 7 (hardware %s, software %s): variante impostata in automatico.'
+                      % (hwel_hex, sw or '?'),
+                'en': 'MGU iDrive 7 (hardware %s, software %s): variant set automatically.'
                       % (hwel_hex, sw or '?')}
     if major == 36:
         return {'code': None, 'family': 'id8', 'confidence': 'partial', 'software': sw,

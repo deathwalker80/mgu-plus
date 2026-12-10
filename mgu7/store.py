@@ -263,7 +263,7 @@ def install(host, key_path, log, extra=()):
         log('DONE: the Store is installed. Restart the head unit to finish.')
     elif result == EXIT_REFUSED and any(LINE_CODING in line for line in lines):
         log('STOPPED: the head unit\'s coding is missing (normal after a flash). Restore it (Coding > Restore, or '
-            'E-Sys from the backup\'s .ncd file), switch the ignition off and on again, then press Install Store again.')
+            'E-Sys: the backup\'s CAFD, then the .ncd file), switch the ignition off and on again, then press Install Store again.')
     elif result == EXIT_REFUSED:
         log('STOPPED: the installer refused to install (exit 2); see its message above.')
     else:

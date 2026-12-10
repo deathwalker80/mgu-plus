@@ -131,6 +131,9 @@ namespace MguPlus.Core
         public const string DtcDebugSshActive = "B7F8E5";
         public const string Id7Btld = "00003F36";
         public const string Mgu18HwelPrefix = "00005F3";
+        /// <summary>Other iDrive 7 MGU hardware seen on real cars with BTLD 00003F36 and the 030 software train: 0000786A (G30 LCI,
+        /// idrive7-8-ssh-root #70 and #71) and 0000786C (G05 X5 45e, #86). Recognised as ID7 only together with software 030.</summary>
+        public static readonly string[] Id7Hwel030 = { "0000786A", "0000786C" };
 
         public const byte Dme = 0x12;
         public static readonly byte[] RequestBatteryObd = { 0x01, 0x42 };
@@ -176,6 +179,18 @@ namespace MguPlus.Core
                     Software = sw,
                     It = "MGU iDrive 7 (MGU18, hardware " + hwelHex + ", software " + (sw ?? "?") + "): variante impostata in automatico.",
                     En = "MGU iDrive 7 (MGU18, hardware " + hwelHex + ", software " + (sw ?? "?") + "): variant set automatically.",
+                };
+            }
+            if (isKnownMgu && Id7Hwel030.Contains(hwelHex) && major == 30)
+            {
+                return new Variant
+                {
+                    Code = "id7",
+                    Family = "id7",
+                    Confidence = "sure",
+                    Software = sw,
+                    It = "MGU iDrive 7 (hardware " + hwelHex + ", software " + (sw ?? "?") + "): variante impostata in automatico.",
+                    En = "MGU iDrive 7 (hardware " + hwelHex + ", software " + (sw ?? "?") + "): variant set automatically.",
                 };
             }
             if (major == 36)

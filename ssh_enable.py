@@ -210,7 +210,7 @@ class Tool:
             log('WARNING: the coding read is incomplete or did not verify - do not rely on it as your only backup.')
             return EXIT_ERROR
         log('Done. Copy this folder off the machine before flashing.')
-        log('After flashing, restore the coding with Coding > Restore, or with E-Sys from the .ncd file in the folder; see RESTORE.txt.')
+        log('After flashing, restore the coding with Coding > Restore, or with E-Sys (inject the backup\'s CAFD, then write the .ncd file in the folder); see RESTORE.txt.')
         return EXIT_OK
 
     def close(self):
@@ -264,7 +264,8 @@ class Tool:
         status = diag.exit_programming(self.client)
         log('Programming mode off: %s | finish: %s | ECU reset: %s' % (status['prog_mode_off'], status['finish'], status['reset']))
         log('The MGU reboots into normal operation; give it about 30 s to come back, then run "check" to confirm it is '
-            'off the blue screen.')
+            'off the blue screen. If it is still on the blue screen, the flash stopped after the software was erased: '
+            'exit-prog cannot fix that, the software has to be written again with E-Sys.')
         return EXIT_OK
 
     def wake_daemon(self, host):
@@ -340,6 +341,8 @@ class Tool:
             d = identity_mod.enrollment_dir(self.vin)
             if os.path.isdir(d):
                 return d
+            # this car has no saved key: never fall back to another car's folder
+            return None
         root = identity_mod.ENROLL_DIR
         if os.path.isdir(root):
             subs = [os.path.join(root, n) for n in os.listdir(root)
@@ -530,7 +533,7 @@ class Tool:
                 'CAFD %s%s.' % (result['written'], result['cafd_after'],
                                 '' if result['dtc_cleared'] else '; its fault memory was not cleared'))
             return EXIT_OK
-        log('WARNING: %d blocks written, but %s: finish with E-Sys from the saved NCD and keep the session log.'
+        log('WARNING: %d blocks written, but %s: finish with E-Sys (inject the backup\'s CAFD, then write the saved NCD) and keep the session log.'
             % (result['written'], 'the head unit still reports CAFD %s' % result['cafd_after'] if not result['cafd_set']
                else 'the blocks read after the restart differ from the backup'))
         return EXIT_CODING_PARTIAL

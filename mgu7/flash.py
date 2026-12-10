@@ -691,7 +691,9 @@ class FlashEngine:
                             'voltage (connect a charger or run the engine) or a precondition that '
                             'also blocks E-Sys/ISTA at the same step. The flash was stopped here, '
                             'before SecurityAccess, instead of continuing to a guaranteed 7F 27 7F '
-                            'failure.'
+                            'failure. To see which precondition is missing, run '
+                            'CheckProgrammingPreConditions (31 01 02 03) on HU_MGU in E-Sys. If the '
+                            'car reports transport mode afterwards (fault 026300), clear it with ISTA.'
                             % (human, count, detail, self.reachable_wait_ms / 1000.0))
                     progress(human, count, percent, part, p.kind,
                              'The HU did not re-enter the diagnostic session within %.0f s; it may need a longer wait or a power cycle.'

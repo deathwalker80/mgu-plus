@@ -441,7 +441,7 @@ namespace MguPlus.Core
                 return ExitError;
             }
             L("Done. Copy this folder off the machine before flashing.");
-            L("After flashing, restore the coding with Coding > Restore, or with E-Sys from the .ncd file in the folder; see RESTORE.txt.");
+            L("After flashing, restore the coding with Coding > Restore, or with E-Sys (inject the backup's CAFD, then write the .ncd file in the folder); see RESTORE.txt.");
             return ExitOk;
         }
 
@@ -562,6 +562,8 @@ namespace MguPlus.Core
                 {
                     return d;
                 }
+                // this car has no saved key: never fall back to another car's folder
+                return null;
             }
             string root = AppPaths.Enrollments;
             if (Directory.Exists(root))
@@ -823,7 +825,7 @@ namespace MguPlus.Core
                 return ExitOk;
             }
             L("WARNING: " + result.Written + " blocks written, but " + (!result.CafdSet ? "the head unit still reports CAFD " + result.CafdAfter
-                : "the blocks read after the restart differ from the backup") + ": finish with E-Sys from the saved NCD and keep the session log.");
+                : "the blocks read after the restart differ from the backup") + ": finish with E-Sys (inject the backup's CAFD, then write the saved NCD) and keep the session log.");
             return ExitCodingPartial;
         }
 
@@ -1364,7 +1366,9 @@ namespace MguPlus.Core
                 + "(31 01 10 0F), then ECU reset (11 01)...");
             Dictionary<string, string> status = Diag.ExitProgramming(_client!);
             L("Programming mode off: " + status["prog_mode_off"] + " | finish: " + status["finish"] + " | ECU reset: " + status["reset"]);
-            L("The MGU reboots into normal operation; give it about 30 s to come back, then run \"check\" to confirm it is off the blue screen.");
+            L("The MGU reboots into normal operation; give it about 30 s to come back, then run \"check\" to confirm it is off the blue screen. "
+                + "If it is still on the blue screen, the flash stopped after the software was erased: exit-prog cannot fix that, the software has to be "
+                + "written again with E-Sys.");
             return ExitOk;
         }
 

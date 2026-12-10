@@ -390,6 +390,13 @@ def restore(client, svk_now, vin, backup, operands_blob, log, read_svk, dry_run=
         written = r.write(blocks)
         r.finalize()
         r.stamp(stamp)
+        # before the reset, with the link still up: does the MGU already report a CAFD again?
+        try:
+            svk_mid = read_svk(client)
+            log('CAFD letta prima del riavvio: %s' % next((str(r2) for r2 in svk_mid.records
+                                                            if str(r2).startswith('CAFD')), 'nessuna'))
+        except Exception as e:  # noqa: BLE001 - only informative
+            log('CAFD non letta prima del riavvio: %s' % e)
     finally:
         r.leave()
     r.sleep(3.5)

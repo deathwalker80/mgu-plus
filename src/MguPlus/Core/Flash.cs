@@ -1093,7 +1093,7 @@ namespace MguPlus.Core
                                 + detail + ") and did not recover within " + Secs(ReachableWaitMs) + " s. This is a vehicle-side programming precondition, "
                                 + "not a tool fault - most often low battery voltage (connect a charger or run the engine) or a precondition that also "
                                 + "blocks E-Sys/ISTA at the same step. The flash was stopped here, before SecurityAccess, instead of continuing to a "
-                                + "guaranteed 7F 27 7F failure.");
+                                + "guaranteed 7F 27 7F failure. To see which precondition is missing, run CheckProgrammingPreConditions (31 01 02 03) on HU_MGU in E-Sys. If the car reports transport mode afterwards (fault 026300), clear it with ISTA.");
                         }
                         progress(human, count, percent, part, p.Kind, "The HU did not re-enter the diagnostic session within " + Secs(ReachableWaitMs)
                             + " s; it may need a longer wait or a power cycle.");
