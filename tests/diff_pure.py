@@ -121,6 +121,10 @@ def cases():
         {'backup': good, 'vin': VIN, 'svk_now': svk_payload([(1, 0x5F31, 1, 0, 0), (6, 0x3F36, 30, 16, 2), (8, 0x1234, 30, 17, 0), (5, 1, 1, 1, 1)]).hex(), 'serial': None},
         {'backup': good, 'vin': VIN, 'svk_now': svk_payload([(1, 0x5F31, 1, 0, 0), (6, 0x3F36, 30, 16, 2), (8, 0x1, 30, 17, 0), (8, 0x2, 1, 1, 1)]).hex(), 'serial': None},
         {'backup': good, 'vin': None, 'svk_now': svk_now.hex(), 'serial': None},
+        # CAFD already on the MGU: same id other version (refused), wiped FFFFFFFF (allowed), other id (refused)
+        {'backup': good, 'vin': VIN, 'svk_now': svk_payload([(1, 0x5F31, 1, 0, 0), (6, 0x3F36, 30, 16, 2), (8, 0x1234, 30, 16, 2), (5, 0x4D2, 1, 2, 4)]).hex(), 'serial': None},
+        {'backup': good, 'vin': VIN, 'svk_now': svk_payload([(1, 0x5F31, 1, 0, 0), (6, 0x3F36, 30, 16, 2), (8, 0x1234, 30, 16, 2), (5, 0xFFFFFFFF, 255, 255, 255)]).hex(), 'serial': None},
+        {'backup': good, 'vin': VIN, 'svk_now': svk_payload([(1, 0x5F31, 1, 0, 0), (6, 0x3F36, 30, 16, 2), (8, 0x1234, 30, 16, 2), (5, 0x3E52, 1, 2, 3)]).hex(), 'serial': None},
     ]
     har_cases = [
         {'path': '/usr/share/sshd/authorized_keys.root', 'data': (identity.Identity.from_pem(raw(5)).authorized_key() + '\n').encode().hex()},

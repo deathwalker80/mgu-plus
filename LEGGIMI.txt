@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.1.1
+﻿MGU Plus  -  versione 2.2.0
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.1.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.2.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -70,11 +70,14 @@ PRIMA VOLTA SU UN'AUTO (non ancora rootata)
    (SPERIMENTALE, anche con "Ripristina" nella pagina 3 Codifica): riscrive i
    blocchi, finalizza la codifica, abbina il VIN, riavvia la MGU, rilegge i
    blocchi e cancella gli errori della MGU. Se si ferma o la MGU non riporta la
-   sua CAFD, ripristina con E-Sys: se la CAFD risulta FFFFFFFF inserisci prima
-   la CAFD del backup, poi scrivi il file .ncd (il solo .ncd senza CAFD non si
-   applica). Se E-Sys rifiuta la CAFD salvata (su iDrive 8 il software del
-   flash puo' volere un'altra versione), codifica HU_MGU da FA e rifai a mano le
-   tue modifiche. Conserva il registro in data\logs.
+   sua CAFD, ripristina con E-Sys: se la CAFD risulta FFFFFFFF, Read FA e
+   Activate FA, leggi la SVT, tasto destro sulla CAFD di HU_MGU > Detect CAF for
+   SWE (solo lettura). Se nell'elenco c'e' la CAFD del backup: scegli quella,
+   Code, poi Code FDL col file .ncd. Se non c'e': scegli l'ultima (la piu' nuova
+   dei tuoi PSdZData) e Code, cioe' codifica da FA, poi rifai a mano le tue
+   modifiche usando il .ncd come riferimento (il solo .ncd senza CAFD non si
+   applica). Conserva il registro in data\logs (anche il registro
+   dell'installer di mgu-store, in data\logs\mgu-store).
 7. Riavviata la MGU, controlla lingua, retrocamera e menu.
 8. Premi "Installa / Aggiorna" e, alla domanda, rispondi Sì al riavvio della MGU.
    L'icona dello Store compare tra le app dell'auto.

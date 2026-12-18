@@ -228,6 +228,8 @@ def run_installer(exe, host, key_path, log, extra=(), command='first-install'):
                 '--ssh-opt', 'GlobalKnownHostsFile=' + known] + list(extra)
         env = dict(os.environ)
         env.pop('CI', None)
+        # mgu-install keeps a log of every run (mgu-store 031e0c0): next to this tool's logs, not in %LOCALAPPDATA%
+        env['MGU_INSTALL_LOG_DIR'] = os.path.join(HERE, 'data', 'logs', 'mgu-store')
         try:
             p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, env=env, creationflags=flags)

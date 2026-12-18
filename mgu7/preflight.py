@@ -41,13 +41,17 @@ Restoring after a flash
 The flash invalidates the CAFD coding. Put it back with:
   1. MGU Plus, Coding > Restore: writes these blocks back over ENET (coding session, M7F1 key,
      finalize, VIN pairing, restart) and reads them back after the restart.
-  2. E-Sys: if HU_MGU reports no CAFD (CAFD FFFFFFFF, normal after a flash), first inject the
-     CAFD of this backup (the CAFD line above), then code HU_MGU with the .ncd file above.
+  2. E-Sys, if HU_MGU still reports the CAFD of this backup (the CAFD line above): put the .ncd
+     file above in the project's NCD folder and code HU_MGU with it (Code FDL).
+  3. E-Sys, if HU_MGU reports CAFD FFFFFFFF (normal after a flash): Read FA and Activate FA, read
+     the SVT, right-click the CAFD entry under HU_MGU > Detect CAF for SWE (it only reads).
+     - If the list has the CAFD of this backup: pick it, Code, then Code FDL with the .ncd file.
+     - If it does not: pick the last one (the newest your PSdZData has) and Code (VO coding):
+       HU_MGU is coded by vehicle order, from the car's FA. The .ncd file belongs to the older
+       CAFD and does not fit the newer one: set your own changes again by hand, with the .ncd
+       file as the record of your coding.
      The .ncd alone does not apply while the CAFD is missing. Prefer E-Sys to BimmerCode: on some
      cars BimmerCode's restore does not write the full coding back and reports no error.
-  3. If E-Sys refuses the saved CAFD (on iDrive 8 the flashed software can need another CAFD
-     version): code HU_MGU by vehicle order (VO coding / "code by FA") with E-Sys, then set your
-     personal changes again, using the .ncd file as the record of your coding.
 Navigation maps are not coding (they live on a separate disk partition), so the flash does not
 touch them. BMW Digital Key pairings and some personal settings are lost on a flash regardless.
 """

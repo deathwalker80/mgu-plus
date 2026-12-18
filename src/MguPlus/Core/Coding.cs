@@ -258,6 +258,16 @@ namespace MguPlus.Core
                     + (beforeB.Length > 0 ? beforeB : "?") + "): non riscrivo una codifica presa su un'altra versione software. Se la MGU non è stata "
                     + "aggiornata, spegni e riaccendi il quadro e riprova; se è stata aggiornata, ricodificala da FA (VO) con E-Sys");
             }
+            string cafdTextNow = now.FirstOrDefault(r => r.StartsWith("CAFD", StringComparison.Ordinal)) ?? "";
+            var cafdThen = Ncd.ParseCafd(backup.Cafd);
+            var cafdNow = Ncd.ParseCafd(cafdTextNow);
+            if (cafdThen.HasValue && cafdNow.HasValue
+                && (cafdThen.Value.id != cafdNow.Value.id || !cafdThen.Value.version.SequenceEqual(cafdNow.Value.version)))
+            {
+                throw new CodingError("la MGU ha già una CAFD diversa da quella del backup (adesso " + cafdTextNow + ", nel backup " + backup.Cafd
+                    + "): i blocchi del backup appartengono a un'altra CAFD e non li riscrivo. Ricodifica HU_MGU da FA (VO) con E-Sys, "
+                    + "poi rifai a mano le tue modifiche");
+            }
             var changed = SvkRecords(now, "SWFL").Except(SvkRecords(before, "SWFL")).OrderBy(x => x, StringComparer.Ordinal).ToList();
             var warnings = new List<string>();
             if (changed.Count == 1)

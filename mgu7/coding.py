@@ -37,6 +37,7 @@ import time
 from .flash import (RESET_REACHABLE_POLL_MS, RESET_REACHABLE_WAIT_MS, RESPONSE_TIMEOUT_MS,
                     SecurityOperands, extract_seed)
 from .hsfz import MGU, TYPE_DIAG, HsfzError, UdsReject
+from . import ncd as ncd_mod
 
 CODING_FIRST, CODING_LAST = 0x3000, 0x3FFF   # area letta dal backup
 CODING_DATA_LAST = 0x303F            # i blocchi di codifica che si riscrivono (0x3000-0x3016 sulle MGU viste)
@@ -161,7 +162,10 @@ def check_backup(backup, vin, svk_now, serial_now=None):
     """Controlli prima di scrivere. Bloccanti (CodingError): backup non verificato,
     VIN diverso, hardware (HWEL) o numero di serie diversi = un'altra unità,
     bootloader (BTLD) diverso = MGU aggiornata a un'altra versione dopo il
-    backup, su cui una codifica vecchia non va riscritta. Restituisce gli avvisi
+    backup, su cui una codifica vecchia non va riscritta; una CAFD già presente
+    sulla MGU ma diversa da quella del backup (identificativo o versione) = i
+    blocchi del backup sono di un'altra CAFD (una CAFD FFFFFFFF, cancellata dal
+    flash, non blocca). Restituisce gli avvisi
     non bloccanti (i moduli software cambiati: il flash di debug ne riscrive uno)."""
     if not backup.get('verified'):
         raise CodingError('il backup non è verificato (le due letture non coincidevano): non lo riscrivo')
@@ -180,6 +184,13 @@ def check_backup(backup, vin, svk_now, serial_now=None):
                           'aggiornata, spegni e riaccendi il quadro e riprova; se è stata aggiornata, ricodificala '
                           'da FA (VO) con E-Sys'
                           % (', '.join(_svk_records(now, 'BTLD')) or '?', ', '.join(_svk_records(before, 'BTLD')) or '?'))
+    cafd_text_now = next((r for r in now if r.startswith('CAFD')), '')
+    cafd_then = ncd_mod.parse_cafd(backup.get('cafd'))
+    cafd_now = ncd_mod.parse_cafd(cafd_text_now)
+    if cafd_then and cafd_now and cafd_then != cafd_now:
+        raise CodingError('la MGU ha già una CAFD diversa da quella del backup (adesso %s, nel backup %s): i blocchi del '
+                          'backup appartengono a un\'altra CAFD e non li riscrivo. Ricodifica HU_MGU da FA (VO) con '
+                          'E-Sys, poi rifai a mano le tue modifiche' % (cafd_text_now, backup.get('cafd')))
     changed = sorted(set(_svk_records(now, 'SWFL')) - set(_svk_records(before, 'SWFL')))
     warnings = []
     if len(changed) == 1:

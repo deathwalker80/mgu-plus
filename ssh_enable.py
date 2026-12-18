@@ -834,6 +834,7 @@ class Tool:
             'port 22 never opens and SSH is NOT usable. The certificate was accepted - this '
             'is not a key or certificate problem; the unit declined to enable debug mode. '
             'The key written to %s will work only once A0 FD returns 0x00.' % identity)
+        log('Reports on idrive7-8-ssh-root #97 point at the bootloader: on the same MGU hardware BTLD 030.010.012 returned 0x00 while 030.016.006 returned 0x01 (036.010.043 and 014.009.005 refused too). Updating the I-Step does not fix this. The only route reported is an E-Sys flash of HU_MGU to a software level whose bootloader accepts (around 030.010.x), usually a downgrade, with its own risk. This pattern is not proven yet.')
         return EXIT_ERROR
 
     def _key_unreadable_finish(self, identity):

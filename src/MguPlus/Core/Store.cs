@@ -303,6 +303,8 @@ namespace MguPlus.Core
                     psi.ArgumentList.Add(a);
                 }
                 psi.Environment.Remove("CI");
+                // mgu-install keeps a log of every run (mgu-store 031e0c0): next to this tool's logs, not in %LOCALAPPDATA%\mgu-store
+                psi.Environment["MGU_INSTALL_LOG_DIR"] = Path.Combine(AppPaths.Logs, "mgu-store");
                 Process p;
                 try
                 {

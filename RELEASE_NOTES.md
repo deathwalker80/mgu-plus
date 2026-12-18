@@ -1,11 +1,18 @@
 <!-- prerelease -->
-## MGU Plus 2.1.1 (beta, da provare in auto)
+## MGU Plus 2.2.0 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.2.0
+- Ripristino automatico della codifica: se sulla MGU c'è già una CAFD diversa da quella del backup (identificativo o versione), non scrive nulla e indica di codificare HU_MGU da FA con E-Sys. Una CAFD `FFFFFFFF`, cancellata dal flash, non blocca (stesso controllo aggiunto da Bimmhacks).
+- Ripristino a mano in RESTORE.txt e LEGGIMI con la procedura E-Sys indicata in idrive7-8-ssh-root #91: Read FA e Activate FA, lettura SVT, Detect CAF for SWE sulla CAFD di HU_MGU. Se c'è la CAFD del backup: Code, poi Code FDL col file `.ncd`. Se non c'è: l'ultima dell'elenco e Code (codifica da FA), poi le proprie modifiche a mano col `.ncd` come riferimento.
+- Se la MGU rifiuta la modalità debug (`A0 FD` = 01), il registro riporta quanto emerso in idrive7-8-ssh-root #97: dipende dal bootloader (sullo stesso hardware 030.010.012 accetta, 030.016.006, 036.010.043 e 014.009.005 rifiutano), aggiornare l'I-Step non risolve; non ancora dimostrato.
+- Il registro dell'installer di mgu-store (nuovo da mgu-store 031e0c0) finisce in `data\logs\mgu-store` accanto ai registri di MGU Plus, non più in `%LOCALAPPDATA%\mgu-store`.
+- Controllato il codice dell'installer di mgu-store aggiornato (0c95f36): resta compatibile con MGU Plus (non chiede la chiave a mano, aspetta un'installazione già in corso sulla MGU fino a 60 minuti).
 
 ### Novità della 2.1.1
 - Ripristino a mano allineato al README di idrive7-8-ssh-root: se dopo il flash la CAFD risulta `FFFFFFFF`, in E-Sys prima si inserisce la CAFD del backup, poi si scrive il file `.ncd` (il solo `.ncd` senza CAFD non si applica). Se E-Sys rifiuta la CAFD salvata (su iDrive 8 il software del flash può volerne un'altra versione), si codifica HU_MGU da FA e si rifanno a mano le proprie modifiche. Aggiornati RESTORE.txt, finestre, messaggio dello Store e LEGGIMI.

@@ -161,6 +161,16 @@ class BackupTests(unittest.TestCase):
         self.assertIn("bootloader diverso", str(e.exception))
         self.assertIn('E-Sys', str(e.exception))
 
+    def test_other_cafd_on_the_mgu_is_refused(self):
+        good = {'verified': True, 'vin': VIN, 'svk': SVK, 'cafd': 'CAFD 00003E52_001.010.005'}
+        self.assertEqual(coding.check_backup(good, VIN, svk(SVK)), [])
+        wiped = SVK[:3] + ['CAFD FFFFFFFF_255.255.255']
+        self.assertEqual(coding.check_backup(good, VIN, svk(wiped)), [])
+        other = SVK[:3] + ['CAFD 00003E52_001.010.006']
+        with self.assertRaises(coding.CodingError) as e:
+            coding.check_backup(good, VIN, svk(other))
+        self.assertIn('CAFD diversa', str(e.exception))
+
 
 class RestoreTests(unittest.TestCase):
     def run_restore(self, mgu, svk_after=None, coding_blocks=CODING):
