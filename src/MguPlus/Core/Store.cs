@@ -79,6 +79,11 @@ namespace MguPlus.Core
 
         public const int ExitDone = 0;
         public const int ExitFailed = 1;
+
+        /// <summary>Free space the Store needs on the system partition (/): the installer keeps the old package while it writes the
+        /// new one, plus a 5 MiB reserve; about 10 MiB in all (mgu-store #499). Read only, checked before installing.</summary>
+        public const string SystemFreeCmd = "df -Pk / 2>/dev/null | tail -n 1";
+        public const long SystemMinKb = 10240;
         public const int ExitRefused = 2;
         public const int ExitRestartNeeded = 10;
 
@@ -351,6 +356,41 @@ namespace MguPlus.Core
             }
         }
 
+        /// <summary>Free space on the head unit's system partition (/) in KB, read with df. (kb, null) or (null, reason).</summary>
+        public static (long? kb, string? why) SystemFreeKb(string host, string keyPath)
+        {
+            SshResult r = SshCli.Run(host, keyPath, SystemFreeCmd, 30);
+            if (r.Rc != 0)
+            {
+                return (null, r.Err.Trim().Length > 0 ? r.Err.Trim() : "exit " + r.Rc);
+            }
+            string[] fields = r.Out.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length < 4 || fields[3].Length == 0 || !fields[3].All(c => c >= '0' && c <= '9') || !long.TryParse(fields[3], out long kb))
+            {
+                return (null, "unreadable df output");
+            }
+            return (kb, null);
+        }
+
+        /// <summary>Logs the free space on / and warns below SystemMinKb. Never stops the install: the installer decides.</summary>
+        public static void CheckSystemSpace(string host, string keyPath, Action<string> log)
+        {
+            (long? kb, string? why) = SystemFreeKb(host, keyPath);
+            if (kb == null)
+            {
+                log("Free space on the system partition (/) not read: " + why);
+            }
+            else if (kb.Value < SystemMinKb)
+            {
+                log("WARNING: the head unit's system partition (/) has only " + (kb.Value / 1024) + " MB free; the Store needs about 10 MB there "
+                    + "(mgu-store #499). If the install stops for lack of space, that is the reason.");
+            }
+            else
+            {
+                log("System partition (/): " + (kb.Value / 1024) + " MB free.");
+            }
+        }
+
         public static int Install(string host, string keyPath, Action<string> log, IEnumerable<string>? extra = null)
         {
             if (!SshCli.Available())
@@ -358,6 +398,7 @@ namespace MguPlus.Core
                 log("OpenSSH client (ssh) not found on PATH; cannot verify the login. Install the Windows OpenSSH client or add ssh to PATH.");
                 return ExitFailed;
             }
+            CheckSystemSpace(host, keyPath, log);
             int rc;
             List<string> lines;
             try

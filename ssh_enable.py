@@ -114,6 +114,8 @@ class Tool:
             log('Scanning active adapters for an ENET gateway (UDP 6811 broadcast)...')
             gateways = discovery.discover()
             if not gateways:
+                # the C# tool also lists what Windows reports about its wired adapters here (Discovery.AdapterHints,
+                # Windows only); this reference does not read adapter state
                 raise SystemExit('No ENET gateway responded. A direct IP can be entered with --gateway.')
             if len(gateways) > 1:
                 log('Found %d ENET gateways:' % len(gateways))

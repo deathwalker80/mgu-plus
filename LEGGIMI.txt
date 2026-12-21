@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.2.0
+﻿MGU Plus  -  versione 2.2.1
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.2.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.2.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -99,8 +99,16 @@ SE QUALCOSA NON VA
   "Ripristina", oppure E-Sys: CAFD del backup, poi file .ncd), spegni e riaccendi il
   quadro e premi di nuovo "Installa / Aggiorna".
   L'installer si ferma PRIMA di toccare qualsiasi cosa.
-- "Nessun gateway ENET ha risposto": cavo, modalità diagnosi, avvio come
-  amministratore.
+- "Nessun gateway ENET ha risposto": sotto il messaggio il programma scrive
+  cosa vede Windows delle schede di rete via cavo. "Nessuna scheda via cavo":
+  il cavo ENET o il suo adattatore USB non e' riconosciuto (Gestione
+  dispositivi > Schede di rete). "Scollegata": cavo non inserito nella presa
+  OBD, auto addormentata o cavo guasto. "Collegata": sveglia l'auto (portiera
+  del guidatore o Start senza freno), spegni il Wi-Fi del PC e riprova, oppure
+  scrivi a mano l'IP del gateway. Avvia sempre il programma come amministratore.
+- Prima di installare lo Store il programma legge lo spazio libero sulla
+  partizione di sistema della MGU (/). Sotto circa 10 MB avvisa: lo Store ha
+  bisogno di quello spazio e l'installazione puo' fermarsi (mgu-store #499).
 - "Chiave rifiutata": prova "Apri SSH", poi "Correggi chiave" (rifà il flash).
 - La MGU e' rimasta sullo schermo blu di programmazione dopo un flash non
   riuscito: pagina 2 Accesso SSH > "Esci da programmazione" (non scrive nulla,

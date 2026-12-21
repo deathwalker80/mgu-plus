@@ -294,6 +294,10 @@ namespace MguPlus.Core
                 List<GatewayInfo> gateways = Discovery.Discover();
                 if (gateways.Count == 0)
                 {
+                    foreach (string h in Discovery.AdapterHints(true))
+                    {
+                        L(h);
+                    }
                     throw new ToolExit("No ENET gateway responded. A direct IP can be entered with --gateway.");
                 }
                 if (gateways.Count > 1)

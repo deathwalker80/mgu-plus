@@ -62,6 +62,10 @@ ROW_OTHER = 'other'      # installed, not in mgu-store's catalog (another source
 # Exit status of install(), also used as the tool's own exit status.
 EXIT_DONE = 0
 EXIT_FAILED = 1
+# Free space the Store needs on the system partition (/): the installer keeps the old package while it writes
+# the new one, plus a 5 MiB reserve; about 10 MiB in all (mgu-store #499). Read only, checked before installing.
+SYSTEM_FREE_CMD = 'df -Pk / 2>/dev/null | tail -n 1'
+SYSTEM_MIN_KB = 10240
 EXIT_REFUSED = 2          # the installer refused (head unit coding missing, ...)
 EXIT_RESTART_NEEDED = 10  # installed; a head-unit restart finishes the setup
 
@@ -245,12 +249,36 @@ def run_installer(exe, host, key_path, log, extra=(), command='first-install'):
     return rc, lines
 
 
+def system_free_kb(host, key_path):
+    """Free space on the head unit's system partition (/) in KB, read with df. (kb, None) or (None, reason)."""
+    rc, out, err = sshcli.run(host, key_path, SYSTEM_FREE_CMD, timeout=30)
+    if rc != 0:
+        return None, (err.strip() or 'exit %d' % rc)
+    fields = out.strip().split()
+    if len(fields) < 4 or not fields[3].isdigit():
+        return None, 'unreadable df output'
+    return int(fields[3]), None
+
+
+def check_system_space(host, key_path, log):
+    """Logs the free space on / and warns below SYSTEM_MIN_KB. Never stops the install: the installer decides."""
+    kb, why = system_free_kb(host, key_path)
+    if kb is None:
+        log('Free space on the system partition (/) not read: %s' % why)
+    elif kb < SYSTEM_MIN_KB:
+        log('WARNING: the head unit\'s system partition (/) has only %d MB free; the Store needs about 10 MB there '
+            '(mgu-store #499). If the install stops for lack of space, that is the reason.' % (kb // 1024))
+    else:
+        log('System partition (/): %d MB free.' % (kb // 1024))
+
+
 def install(host, key_path, log, extra=()):
     """Fetch, verify and run the installer. Returns one of the EXIT_* values."""
     if not sshcli.available():
         log('OpenSSH client (ssh) not found on PATH; cannot verify the login. '
             'Install the Windows OpenSSH client or add ssh to PATH.')
         return EXIT_FAILED
+    check_system_space(host, key_path, log)
     try:
         exe = ensure_installer(log)
         log('Installing the Store on the head unit (keep the car awake and on stable power)...')

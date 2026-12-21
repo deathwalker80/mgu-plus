@@ -109,11 +109,35 @@ class RunInstallerTests(unittest.TestCase):
     def test_install_reports_missing_coding(self):
         lines = []
         with patch.object(store.sshcli, 'available', return_value=True), \
+             patch.object(store, 'check_system_space'), \
              patch.object(store, 'ensure_installer', return_value='mgu-install'), \
              patch.object(store, 'run_installer',
                           return_value=(2, [store.LINE_CODING + ': it holds default values. ...'])):
             self.assertEqual(store.install('169.254.1.9', 'key', lines.append), store.EXIT_REFUSED)
         self.assertTrue(lines[-1].startswith("STOPPED: the head unit's coding is missing"))
+
+
+class SystemSpaceTests(unittest.TestCase):
+    def test_free_space_on_root(self):
+        df = 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 2580272 2571060 9212 100% /\n'
+        with patch.object(store.sshcli, 'run', return_value=(0, df.splitlines()[-1] + '\n', '')) as run:
+            self.assertEqual(store.system_free_kb('h', 'k'), (9212, None))
+        self.assertEqual(run.call_args[0][2], store.SYSTEM_FREE_CMD)
+        lines = []
+        with patch.object(store.sshcli, 'run', return_value=(0, '/dev/root 2580272 2571060 9212 100% /\n', '')):
+            store.check_system_space('h', 'k', lines.append)
+        self.assertTrue(lines[0].startswith('WARNING: '))
+        self.assertIn(' 8 MB free', lines[0])
+        lines = []
+        with patch.object(store.sshcli, 'run', return_value=(0, '/dev/root 2580272 1000000 1580272 39% /\n', '')):
+            store.check_system_space('h', 'k', lines.append)
+        self.assertEqual(lines, ['System partition (/): 1543 MB free.'])
+        lines = []
+        with patch.object(store.sshcli, 'run', return_value=(255, '', 'Connection refused')):
+            store.check_system_space('h', 'k', lines.append)
+        self.assertEqual(lines, ['Free space on the system partition (/) not read: Connection refused'])
+        with patch.object(store.sshcli, 'run', return_value=(0, 'garbage\n', '')):
+            self.assertEqual(store.system_free_kb('h', 'k'), (None, 'unreadable df output'))
 
 
 class RestartTests(unittest.TestCase):

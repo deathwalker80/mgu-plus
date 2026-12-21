@@ -1588,6 +1588,7 @@ namespace MguPlus.UI
                     gws = new List<GatewayInfo>();
                     AppendLater("Discovery failed: " + e.Message + "\n");
                 }
+                List<string> hints = gws.Count == 0 ? Discovery.AdapterHints(L.English) : new List<string>();
                 BeginInvoke(new Action(() =>
                 {
                     if (gws.Count > 0)
@@ -1607,6 +1608,10 @@ namespace MguPlus.UI
                     else
                     {
                         Append("No ENET gateway responded. Check the cable/adapter and that the car is awake.\n");
+                        foreach (string h in hints)
+                        {
+                            Append(h + "\n");
+                        }
                     }
                     Busy(false);
                 }));

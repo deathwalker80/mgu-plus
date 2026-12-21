@@ -1,11 +1,15 @@
 <!-- prerelease -->
-## MGU Plus 2.2.0 (beta, da provare in auto)
+## MGU Plus 2.2.1 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.2.1
+- "Nessun gateway ENET ha risposto": sotto il messaggio il programma scrive cosa vede Windows delle schede di rete via cavo (nessuna scheda, scheda scollegata, oppure collegata con il suo indirizzo) e cosa fare in ciascun caso. Nella issue #99 di idrive7-8-ssh-root la causa era l'adattatore USB del cavo, che Windows vedeva scollegato.
+- Prima di installare lo Store il programma legge (solo lettura) lo spazio libero sulla partizione di sistema della MGU (`/`) e avvisa sotto circa 10 MB: lo Store ha bisogno di quello spazio e l'installazione può fermarsi (mgu-store #499). Non blocca nulla: decide l'installer.
 
 ### Novità della 2.2.0
 - Ripristino automatico della codifica: se sulla MGU c'è già una CAFD diversa da quella del backup (identificativo o versione), non scrive nulla e indica di codificare HU_MGU da FA con E-Sys. Una CAFD `FFFFFFFF`, cancellata dal flash, non blocca (stesso controllo aggiunto da Bimmhacks).
