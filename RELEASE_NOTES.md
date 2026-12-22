@@ -1,11 +1,15 @@
 <!-- prerelease -->
-## MGU Plus 2.2.1 (beta, da provare in auto)
+## MGU Plus 2.3.0 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.3.0
+- Il controllo delle versioni installate ora legge soltanto (`status --read-only`). Prima usava `status` come root, che sulla head unit può anche riparare elenchi, servizi e app. Con un deploy tool più vecchio della 0.8.10 la sola lettura non esiste: il registro lo dice.
+- Lo stesso controllo scrive nel registro anche: spazio libero sulla partizione di sistema (`/`) e su quella dei dati (`/var/opt`), con avviso se è poco; modalità sicura attiva; app sparite dalla head unit e motivo; su iDrive 7 la perdita dell'elenco che mostra le icone dello Store; su iDrive 8 lo stato della protezione delle app dopo i crash.
 
 ### Novità della 2.2.1
 - "Nessun gateway ENET ha risposto": sotto il messaggio il programma scrive cosa vede Windows delle schede di rete via cavo (nessuna scheda, scheda scollegata, oppure collegata con il suo indirizzo) e cosa fare in ciascun caso. Nella issue #99 di idrive7-8-ssh-root la causa era l'adattatore USB del cavo, che Windows vedeva scollegato.

@@ -47,6 +47,9 @@ namespace MguPlus.Core
         public string? Deploy { get; set; }
         public Dictionary<string, string> Components { get; set; } = new Dictionary<string, string>();
         public List<string> PendingReboot { get; set; } = new List<string>();
+
+        /// <summary>What else the head unit's status says, as log lines.</summary>
+        public List<string> Notes { get; set; } = new List<string>();
     }
 
     public sealed class StoreSummary
@@ -69,7 +72,11 @@ namespace MguPlus.Core
         public const string UserAgent = "MGU-Plus";
         public const string HotspotIp = "172.16.222.97";
         public const string Deploy = "/var/opt/mgu-deploy/mgu-deploy.sh";
-        public static readonly string StatusCmd = "if [ -e " + Deploy + " ]; then sh " + Deploy + " status --json 2>/dev/null | tail -n 1; else echo absent; fi";
+        /// <summary>Run as root, a plain status also repairs things on the unit; --read-only (deploy tool 0.8.10 and later) changes
+        /// nothing. With an older deploy tool a line "plain" comes before the answer.</summary>
+        public static readonly string StatusCmd = "if [ ! -e " + Deploy + " ]; then echo absent; "
+            + "elif sh " + Deploy + " help 2>/dev/null | grep -q -e --read-only; then sh " + Deploy + " status --read-only --json 2>/dev/null | tail -n 1; "
+            + "else echo plain; sh " + Deploy + " status --json 2>/dev/null | tail -n 1; fi";
 
         public const string RowCurrent = "current";
         public const string RowUpdate = "update";
@@ -84,6 +91,9 @@ namespace MguPlus.Core
         /// new one, plus a 5 MiB reserve; about 10 MiB in all (mgu-store #499). Read only, checked before installing.</summary>
         public const string SystemFreeCmd = "df -Pk / 2>/dev/null | tail -n 1";
         public const long SystemMinKb = 10240;
+
+        /// <summary>What an app install leaves free on the data partition (deploy tool 0.8.50's changelog).</summary>
+        public const long DataMinMb = 512;
         public const int ExitRefused = 2;
         public const int ExitRestartNeeded = 10;
 
@@ -564,8 +574,14 @@ namespace MguPlus.Core
             {
                 throw new StoreError("could not read the installed versions: " + (r.Err.Trim().Length > 0 ? r.Err.Trim() : "exit " + r.Rc));
             }
-            string outp = r.Out.Trim();
-            string last = outp.Length > 0 ? outp.Split('\n').Last().Trim() : "";
+            return ParseInstalled(r.Out);
+        }
+
+        /// <summary>StatusCmd's output: null when the Store was never installed.</summary>
+        public static StoreInstalled? ParseInstalled(string output)
+        {
+            List<string> lines = output.Trim().Split('\n').Select(l => l.Trim()).ToList();
+            string last = lines[lines.Count - 1];
             if (last == "absent")
             {
                 return null;
@@ -594,7 +610,77 @@ namespace MguPlus.Core
             }
             res.PendingReboot = ((data["pending_reboot"] as JsonArray) ?? new JsonArray())
                 .OfType<JsonObject>().Select(p => S(p["id"])).Where(i => !string.IsNullOrEmpty(i)).Select(i => i!).Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
+            res.Notes = StatusNotes(data, !lines.Take(lines.Count - 1).Contains("plain"));
             return res;
+        }
+
+        /// <summary>Whole MB free in a storage entry of "status --json", null when it was not measured.</summary>
+        private static long? FreeMb(JsonNode? volume)
+        {
+            return volume is JsonObject o && o["available"] is JsonValue v && v.TryGetValue(out long free) ? free / 1048576 : (long?)null;
+        }
+
+        private static string Text(JsonNode? node)
+        {
+            return node is JsonValue v && v.TryGetValue(out string? text) ? text ?? "" : "";
+        }
+
+        private static string InBrackets(string text)
+        {
+            return text.Length > 0 ? " (" + text + ")" : "";
+        }
+
+        /// <summary>What else the head unit's status says that is worth a line in the log.</summary>
+        public static List<string> StatusNotes(JsonObject data, bool readOnly)
+        {
+            var notes = new List<string>();
+            if (!readOnly)
+            {
+                notes.Add("NOTE: the deploy tool on this head unit is older than 0.8.10 and has no read-only status: "
+                    + "this check may have repaired things, as the Store does at its start.");
+            }
+            long? mb = FreeMb(data["storage_system"]);
+            if (mb != null)
+            {
+                notes.Add(mb < SystemMinKb / 1024
+                    ? "WARNING: system partition (/): only " + mb + " MB free; the Store needs about 10 MB there to update."
+                    : "System partition (/): " + mb + " MB free.");
+            }
+            mb = FreeMb(data["storage"]);
+            if (mb != null)
+            {
+                notes.Add(mb < DataMinMb
+                    ? "WARNING: data partition (/var/opt): only " + mb + " MB free; an app install must leave 512 MB there."
+                    : "Data partition (/var/opt): " + mb + " MB free.");
+            }
+            if (data["safe_mode"] is JsonObject safe)
+            {
+                notes.Add("WARNING: safe mode is on" + InBrackets(Text(safe["reason"])) + ": the Store's tools do not start.");
+            }
+            foreach ((string key, string why) in new[] { ("lost_apps", "short"), ("lost_held", "why") })
+            {
+                foreach (JsonNode? n in (data[key] as JsonArray) ?? new JsonArray())
+                {
+                    if (n is JsonObject app && Text(app["id"]).Length > 0)
+                    {
+                        string version = Text(app["version"]);
+                        string reason = Text(app[why]);
+                        notes.Add("WARNING: the head unit lost the app " + Text(app["id"]) + " " + (version.Length > 0 ? version : "?")
+                            + (key == "lost_held" ? "; it is not installed again automatically" : "")
+                            + (reason.Length > 0 ? ": " + reason : "") + ".");
+                    }
+                }
+            }
+            if (data["fallback"] is JsonObject fallback && fallback["lost"] is JsonValue lost && lost.TryGetValue(out bool off) && off)
+            {
+                notes.Add("WARNING: the list that shows the Store's apps on iDrive 7 is off, so their tiles are missing. "
+                    + "Restart the head unit: the Store turns it on again at its start (deploy tool 0.8.50 or later).");
+            }
+            if (data["wipe_guard"] is JsonObject guard && Text(guard["state"]).Length > 0)
+            {
+                notes.Add("iDrive 8 protection of the Store's apps after crashes: " + Text(guard["state"]) + InBrackets(Text(guard["reason"])) + ".");
+            }
+            return notes;
         }
 
         public static List<StoreRow> Compare(List<StoreRow> rows, StoreInstalled? installed)

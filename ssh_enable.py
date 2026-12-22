@@ -650,6 +650,8 @@ class Tool:
                                                                        summary['updates'] + summary['missing']))
                 else:
                     log('Store %s installed: everything is up to date.' % (summary['store'] or '?'))
+                for note in (installed or {}).get('notes') or []:
+                    log(note)
             except store_mod.StoreError as e:
                 state['store'] = {'error': str(e)}
                 log('Store check failed: %s' % e)

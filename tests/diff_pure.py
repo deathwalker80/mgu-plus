@@ -25,6 +25,19 @@ CATALOG = os.path.join(ROOT, 'tests', 'MguPlus.Tests', 'data', 'catalog.json')
 VIN = 'WMWXR510X0TZ12345'
 
 
+MB = 1048576
+STATUSES = ['absent\n', '', 'not json', '[]', 'null', '{}', 'plain\n{"version":"0.8.9"}\n'] + [json.dumps(d) for d in (
+    {'version': '0.8.51', 'unit': {'hmi': 'ID7', 'firmware': 'f'}, 'components': [{'id': 'robertn_store', 'version': '0.9.64'}, {'id': 'x'}],
+     'pending_reboot': [{'id': 'b'}, {'id': 'a'}, {'id': 'a'}], 'storage': {'available': 2000 * MB + 5, 'inodes': 9},
+     'storage_system': {'available': 10 * MB, 'inodes': 9}, 'fallback': {'lost': False}, 'wipe_guard': None, 'safe_mode': None,
+     'lost_apps': [], 'lost_held': []},
+    {'storage': {'available': 512 * MB - 1}, 'storage_system': {'available': 10 * MB - 1}, 'fallback': {'lost': True},
+     'safe_mode': {'at': 'x', 'reason': 'three failed starts'}, 'lost_apps': [{'id': 'a', 'version': '1', 'short': 'no room'}, {'id': 'b'}, {}, 3],
+     'lost_held': [{'id': 'c', 'version': '2', 'why': 'safe mode is on'}], 'wipe_guard': {'state': 'pending', 'reason': 'next start'}},
+    {'storage': None, 'storage_system': {'available': 'x'}, 'fallback': 1, 'safe_mode': {'reason': None}, 'lost_apps': None,
+     'wipe_guard': {'state': 'active', 'reason': None}})]
+
+
 def raw(n):
     return assets_mod.Assets().raw(n)
 
@@ -181,6 +194,7 @@ def cases():
         'versions': ['0.9.33', '1.2', '1.2.3-beta+5', 'v2.0.0', 'abc', '', None, '1.2.3.4', '10.x.7'],
         'asset_names': [{'system': 'Windows', 'machine': 'AMD64'}, {'system': 'Linux', 'machine': 'aarch64'},
                         {'system': 'Darwin', 'machine': 'x86_64'}, {'system': 'Windows', 'machine': 'x86'}],
+        'statuses': STATUSES,
         'classify': [{'rc': 0, 'lines': ['ok']}, {'rc': 0, 'lines': ['a', store.LINE_RESTART]}, {'rc': 2, 'lines': []},
                      {'rc': 1, 'lines': [store.LINE_RESTART]}, {'rc': 10, 'lines': []}],
         'catalog_path': CATALOG,
@@ -287,6 +301,7 @@ def expected(c):
     o['sums'] = [store.parse_sums(t) for t in c['sums_texts']]
     o['versions'] = [list(store.parse_version(v)) for v in c['versions']]
     o['asset_names'] = [err(lambda a=a: store.asset_name(a['system'], a['machine'])) for a in c['asset_names']]
+    o['statuses'] = [err(lambda t=t: store.parse_installed(t)) for t in c['statuses']]
     o['classify'] = [store.classify(x['rc'], x['lines']) for x in c['classify']]
     with open(c['catalog_path'], encoding='utf-8') as f:
         rows = store.catalog_rows(json.load(f))

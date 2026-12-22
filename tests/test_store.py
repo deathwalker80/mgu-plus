@@ -197,13 +197,41 @@ class VersionCheckTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[2], store.STATUS_CMD)
         self.assertEqual(got, {'hmi': 'ID7', 'firmware': 'S15C-24-07', 'deploy': '0.8.8',
                                'components': {'robertn_store': '0.9.30', 'mgu-deploy': '0.8.8'},
-                               'pending_reboot': ['mgu-render']})
+                               'pending_reboot': ['mgu-render'], 'notes': []})
         with patch.object(store.sshcli, 'run', return_value=(0, 'absent\n', '')):
             self.assertIsNone(store.read_installed('169.254.1.9', 'key'))
         for result in ((255, '', 'timeout'), (0, 'not json\n', '')):
             with patch.object(store.sshcli, 'run', return_value=result):
                 with self.assertRaises(store.StoreError):
                     store.read_installed('169.254.1.9', 'key')
+
+    def test_status_command_is_read_only_when_it_can(self):
+        # a stand-in deploy tool, run by a real shell
+        with tempfile.TemporaryDirectory() as d:
+            tool = os.path.join(d, 'mgu-deploy.sh')
+            cmd = store.STATUS_CMD.replace(store.DEPLOY, tool)
+            run = lambda: __import__('subprocess').run(['sh', '-c', cmd], capture_output=True, text=True).stdout
+            self.assertEqual(run(), 'absent\n')
+            for helps, args, notes in (('status --read-only [--json]', 'status --read-only --json', 0),
+                                       ('status [--json]', 'status --json', 1)):
+                Path(tool).write_text('if [ "$1" = help ]; then echo "%s"; exit; fi\necho "$@" > %s/args\n'
+                                      'echo noise\necho \'{"version":"0.8.9"}\'\n' % (helps, d))
+                got = store.parse_installed(run())
+                self.assertEqual(Path(d, 'args').read_text().strip(), args)
+                self.assertEqual((got['deploy'], len(got['notes'])), ('0.8.9', notes))
+
+    def test_status_notes(self):
+        notes = store.status_notes({'storage_system': {'available': 9 * 1048576, 'inodes': 1}, 'storage': None,
+                                    'lost_apps': [{'id': 'a', 'version': '1.0.0', 'short': 'no room'}, {'id': 'b'}],
+                                    'lost_held': [{'id': 'c', 'version': '2', 'why': 'safe mode is on'}],
+                                    'safe_mode': {'at': 'x', 'reason': None}, 'fallback': {'lost': True},
+                                    'wipe_guard': {'state': 'active', 'reason': None}})
+        self.assertEqual(len(notes), 7)
+        self.assertIn('only 9 MB free', notes[0])
+        self.assertEqual(notes[2], 'WARNING: the head unit lost the app a 1.0.0: no room.')
+        self.assertEqual(notes[4], 'WARNING: the head unit lost the app c 2; it is not installed again automatically: safe mode is on.')
+        self.assertEqual(notes[-1], "iDrive 8 protection of the Store's apps after crashes: active.")
+        self.assertEqual(store.status_notes({}), [])
 
     def test_catalog_download_and_offline_copy(self):
         with tempfile.TemporaryDirectory() as d:

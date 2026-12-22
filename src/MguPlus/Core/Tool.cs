@@ -1002,6 +1002,10 @@ namespace MguPlus.Core
                     {
                         L("Store " + (summary.Store ?? "?") + " installed: everything is up to date.");
                     }
+                    foreach (string note in installed?.Notes ?? new List<string>())
+                    {
+                        L(note);
+                    }
                 }
                 catch (StoreError e)
                 {

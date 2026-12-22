@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.2.1
+﻿MGU Plus  -  versione 2.3.0
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.2.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.3.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -128,6 +128,11 @@ SE QUALCOSA NON VA
 - La chiave SSH di root la gestisce il programma da solo: è quella contenuta
   nell'immagine di debug (dentro il programma) e dopo il flash viene salvata anche in
   data\enrollments\<VIN>\. Non va scelta né copiata.
+- Il controllo delle versioni installate legge soltanto e non modifica la MGU.
+  Con un deploy tool più vecchio della 0.8.10 la sola lettura non esiste: il
+  registro avvisa che il controllo puo' aver riparato qualcosa. Nel registro
+  compaiono anche spazio libero sulle due partizioni, modalita' sicura, app
+  sparite col motivo e, su iDrive 8, lo stato della protezione delle app.
 - "Controlla aggiornamenti GitHub" (pagina 4 App Store) legge le ultime versioni di
   mgu-store pubblicate su GitHub e le confronta con quelle lette dalla MGU
   all'ultimo collegamento. Non serve l'auto, basta internet sul PC.

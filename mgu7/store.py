@@ -48,9 +48,13 @@ HOTSPOT_IP = '172.16.222.97'
 # The deploy tool mgu-store installs on the unit, and how mgu-install itself
 # reads its state: the last line of `status --json` (the status steps write
 # their own lines to stderr), or "absent" when the Store was never installed.
+# Run as root, a plain status also repairs things on the unit; --read-only
+# (deploy tool 0.8.10 and later) changes nothing. With an older deploy tool a
+# line "plain" comes before the answer, as mgu-install's own status tells them apart.
 DEPLOY = '/var/opt/mgu-deploy/mgu-deploy.sh'
-STATUS_CMD = ('if [ -e %s ]; then sh %s status --json 2>/dev/null | tail -n 1; '
-              'else echo absent; fi' % (DEPLOY, DEPLOY))
+STATUS_CMD = ('if [ ! -e %s ]; then echo absent; '
+              'elif sh %s help 2>/dev/null | grep -q -e --read-only; then sh %s status --read-only --json 2>/dev/null | tail -n 1; '
+              'else echo plain; sh %s status --json 2>/dev/null | tail -n 1; fi' % (DEPLOY, DEPLOY, DEPLOY, DEPLOY))
 
 # Row states of compare().
 ROW_CURRENT = 'current'
@@ -66,6 +70,8 @@ EXIT_FAILED = 1
 # the new one, plus a 5 MiB reserve; about 10 MiB in all (mgu-store #499). Read only, checked before installing.
 SYSTEM_FREE_CMD = 'df -Pk / 2>/dev/null | tail -n 1'
 SYSTEM_MIN_KB = 10240
+# What an app install leaves free on the data partition (deploy tool 0.8.50's changelog).
+DATA_MIN_MB = 512
 EXIT_REFUSED = 2          # the installer refused (head unit coding missing, ...)
 EXIT_RESTART_NEEDED = 10  # installed; a head-unit restart finishes the setup
 
@@ -361,19 +367,66 @@ def parse_version(text):
     return tuple(parts)
 
 
-def read_installed(host, key_path):
-    """What the deploy tool on the unit reports: None when the Store was never
-    installed, else {'hmi', 'firmware', 'deploy', 'components' {id: version},
-    'pending_reboot' [ids]}. Raises StoreError when it cannot be read."""
-    rc, out, err = sshcli.run(host, key_path, STATUS_CMD, timeout=90)
-    if rc != 0:
-        raise StoreError('could not read the installed versions: %s' % (err.strip() or 'exit %d' % rc))
-    last = out.strip().splitlines()[-1].strip() if out.strip() else ''
+def _free_mb(volume):
+    """Whole MB free in a storage entry of `status --json`, None when it was not measured."""
+    free = volume.get('available') if isinstance(volume, dict) else None
+    return free // 1048576 if isinstance(free, int) and not isinstance(free, bool) else None
+
+
+def _text(value):
+    return value if isinstance(value, str) else ''
+
+
+def status_notes(data, read_only=True):
+    """What else the head unit's status says that is worth a line in the log."""
+    notes = []
+    if not read_only:
+        notes.append('NOTE: the deploy tool on this head unit is older than 0.8.10 and has no read-only status: '
+                     'this check may have repaired things, as the Store does at its start.')
+    mb = _free_mb(data.get('storage_system'))
+    if mb is not None:
+        notes.append(('WARNING: system partition (/): only %d MB free; the Store needs about 10 MB there to update.'
+                      if mb < SYSTEM_MIN_KB // 1024 else 'System partition (/): %d MB free.') % mb)
+    mb = _free_mb(data.get('storage'))
+    if mb is not None:
+        notes.append(('WARNING: data partition (/var/opt): only %d MB free; an app install must leave 512 MB there.'
+                      if mb < DATA_MIN_MB else 'Data partition (/var/opt): %d MB free.') % mb)
+    safe = data.get('safe_mode')
+    if isinstance(safe, dict):
+        notes.append('WARNING: safe mode is on%s: the Store\'s tools do not start.'
+                     % (' (%s)' % _text(safe.get('reason')) if _text(safe.get('reason')) else ''))
+    for key, why in (('lost_apps', 'short'), ('lost_held', 'why')):
+        apps = data.get(key)
+        for app in apps if isinstance(apps, list) else []:
+            if isinstance(app, dict) and _text(app.get('id')):
+                notes.append('WARNING: the head unit lost the app %s %s%s%s.'
+                             % (app['id'], _text(app.get('version')) or '?',
+                                '; it is not installed again automatically' if key == 'lost_held' else '',
+                                ': ' + _text(app.get(why)) if _text(app.get(why)) else ''))
+    fallback = data.get('fallback')
+    if isinstance(fallback, dict) and fallback.get('lost') is True:
+        notes.append('WARNING: the list that shows the Store\'s apps on iDrive 7 is off, so their tiles are missing. '
+                     'Restart the head unit: the Store turns it on again at its start (deploy tool 0.8.50 or later).')
+    guard = data.get('wipe_guard')
+    if isinstance(guard, dict) and _text(guard.get('state')):
+        notes.append('iDrive 8 protection of the Store\'s apps after crashes: %s%s.'
+                     % (guard['state'], ' (%s)' % _text(guard.get('reason')) if _text(guard.get('reason')) else ''))
+    return notes
+
+
+def parse_installed(out):
+    """STATUS_CMD's output: None when the Store was never installed, else
+    {'hmi', 'firmware', 'deploy', 'components' {id: version},
+    'pending_reboot' [ids], 'notes' [log lines]}."""
+    lines = [line.strip() for line in out.strip().split('\n')]
+    last = lines[-1]
     if last == 'absent':
         return None
     try:
         data = json.loads(last)
     except ValueError:
+        data = None
+    if not isinstance(data, dict):
         raise StoreError('the head unit returned no readable status')
     unit = data.get('unit') or {}
     comps = {}
@@ -382,7 +435,18 @@ def read_installed(host, key_path):
             comps[c['id']] = c.get('version') or '?'
     pending = sorted({p.get('id') for p in data.get('pending_reboot') or [] if isinstance(p, dict) and p.get('id')})
     return {'hmi': unit.get('hmi'), 'firmware': unit.get('firmware'), 'deploy': data.get('version'),
-            'components': comps, 'pending_reboot': pending}
+            'components': comps, 'pending_reboot': pending,
+            'notes': status_notes(data, read_only='plain' not in lines[:-1])}
+
+
+def read_installed(host, key_path):
+    """What the deploy tool on the unit reports (parse_installed()), read
+    without changing anything on it when the deploy tool can. Raises
+    StoreError when it cannot be read."""
+    rc, out, err = sshcli.run(host, key_path, STATUS_CMD, timeout=90)
+    if rc != 0:
+        raise StoreError('could not read the installed versions: %s' % (err.strip() or 'exit %d' % rc))
+    return parse_installed(out)
 
 
 def compare(rows, installed):

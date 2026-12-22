@@ -262,6 +262,32 @@ namespace MguPlus.Tests
             o["versions"] = Arr(cases["versions"]!.AsArray().Select(v => (JsonNode?)new JsonArray(Store.ParseVersion(v?.GetValue<string>()).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray())));
             o["asset_names"] = Arr(cases["asset_names"]!.AsArray().Select(a => (JsonNode?)JsonValue.Create(
                 Err(() => Store.AssetName(a!["system"]!.GetValue<string>(), a["machine"]!.GetValue<string>())))));
+            o["statuses"] = Arr(cases["statuses"]!.AsArray().Select(t =>
+            {
+                try
+                {
+                    StoreInstalled? si = Store.ParseInstalled(t!.GetValue<string>());
+                    if (si == null)
+                    {
+                        return null;
+                    }
+                    var comps = new JsonObject();
+                    foreach (KeyValuePair<string, string> kv in si.Components)
+                    {
+                        comps[kv.Key] = kv.Value;
+                    }
+                    return (JsonNode?)new JsonObject
+                    {
+                        ["hmi"] = Str(si.Hmi), ["firmware"] = Str(si.Firmware), ["deploy"] = Str(si.Deploy), ["components"] = comps,
+                        ["pending_reboot"] = Arr(si.PendingReboot.Select(x => (JsonNode?)JsonValue.Create(x))),
+                        ["notes"] = Arr(si.Notes.Select(x => (JsonNode?)JsonValue.Create(x))),
+                    };
+                }
+                catch (StoreError e)
+                {
+                    return (JsonNode?)JsonValue.Create("ERROR " + e.Message);
+                }
+            }));
             o["classify"] = Arr(cases["classify"]!.AsArray().Select(c => (JsonNode?)JsonValue.Create(
                 Store.Classify(c!["rc"]!.GetValue<int>(), c["lines"]!.AsArray().Select(l => l!.GetValue<string>()).ToList()))));
             var catalog = (JsonObject)JsonNode.Parse(File.ReadAllText(cases["catalog_path"]!.GetValue<string>()))!;
