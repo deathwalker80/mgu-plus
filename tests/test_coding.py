@@ -63,7 +63,7 @@ class FakeMgu:
     def _resp(self, data):
         return Response(SimpleNamespace(payload=bytes(data), type=TYPE_DIAG, src=0x63, dst=0xF4))
 
-    def await_one(self, dst, payload, timeout_ms):
+    def await_answer(self, dst, payload, timeout_ms):
         self.sent.append(bytes(payload))
         sid = payload[0]
         if sid == 0x10:

@@ -59,29 +59,42 @@ touch them. BMW Digital Key pairings and some personal settings are lost on a fl
 
 def _read_did(client, dst, ident, profile=P_CODING):
     """Payload after `62 <DID>`, or None for a negative or absent identifier. Read only."""
-    raw = client.request(dst, bytes((0x22, ident >> 8, ident & 0xFF)), profile)
+    return _ask_did(client, dst, ident, profile)[0]
+
+
+def _ask_did(client, dst, ident, profile=P_CODING):
+    """(payload or None, answered): answered is False when the unit sent nothing for this identifier, not even a
+    refusal. The answer is awaited up to the overall time: a slow block is not an absent one."""
+    raw = client.request(dst, bytes((0x22, ident >> 8, ident & 0xFF)), profile, own_only=True)
     x = match_response(raw, dst)
-    if x is None or x.negative:
-        return None
+    if x is None or x.is_pending():
+        return None, False
+    if x.negative:
+        return None, True
     head = bytes((0x62, ident >> 8, ident & 0xFF))
-    return x.data[3:] if x.data[:3] == head else None
+    return (x.data[3:] if x.data[:3] == head else None), True
 
 
 def _scan(client, dst, first, last, label, log):
+    """(blocks found, identifiers without any answer that have a block after them: possible holes)."""
     log('  %s (0x%04X-0x%04X)...' % (label, first, last))
     found, silent = {}, 0
+    unanswered, holes = [], []
     for d in range(first, last + 1):
-        body = _read_did(client, dst, d)
+        body, answered = _ask_did(client, dst, d)
         if body is None:
             silent += 1
+            if not answered:
+                unanswered.append('%04X' % d)
             if silent >= MAX_SILENT:
                 log('    stopped at 0x%04X: the unit is no longer answering this range' % d)
                 break
             continue
         silent = 0
+        holes, unanswered = holes + unanswered, []
         found['%04X' % d] = body.hex()
     log('    %d block(s)' % len(found))
-    return found
+    return found, holes
 
 
 def read_vin(client, dst=MGU):
@@ -93,7 +106,8 @@ def backup(client, svk, out_root, vin=None, log=print):
     """Read the MGU coding (twice, compared), identification and SVK, and write the backup.
 
     `client` is a connected EnetClient, `svk` the already-read Svk. Returns the backup dict;
-    its 'verified' is True only when every coding block read the same both times.
+    its 'verified' is True only when every coding block read the same both times and none
+    was left without an answer.
     """
     vin = (vin or read_vin(client) or 'UNKNOWN').strip()
     taken = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
@@ -105,15 +119,16 @@ def backup(client, svk, out_root, vin=None, log=print):
     }
 
     log('Reading the MGU coding and identification (read-only):')
-    coding = _scan(client, MGU, *CODING_RANGE, 'coding', log)
+    coding, holes = _scan(client, MGU, *CODING_RANGE, 'coding', log)
     data['coding'] = coding
-    data['identification'] = _scan(client, MGU, *IDENT_RANGE, 'identification', log)
+    data['identification'] = _scan(client, MGU, *IDENT_RANGE, 'identification', log)[0]
 
     log('  verifying the coding (second read)...')
     diff = [d for d in coding if (_read_did(client, MGU, int(d, 16)) or b'').hex() != coding[d]]
-    data['verified'] = not diff and bool(coding)
+    data['verified'] = not diff and not holes and bool(coding)
     log('    %s' % ('identical: %d blocks' % len(coding) if data['verified']
-                    else ('differences in ' + ', '.join(diff)) if diff else 'no coding read'))
+                    else ('differences in ' + ', '.join(diff)) if diff
+                    else ('no answer for ' + ', '.join(holes)) if holes else 'no coding read'))
 
     folder = os.path.join(out_root, '%s-%s' % (datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S'),
                                                ''.join(c for c in vin if c.isalnum()) or 'UNKNOWN'))

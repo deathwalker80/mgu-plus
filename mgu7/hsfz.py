@@ -10,6 +10,8 @@ GATEWAY = 223
 TYPE_DIAG = 1
 TYPE_ECHO = 2
 TYPE_REJECT = 255
+TYPE_ALIVE = 0x12          # the gateway asks whether the tester is still there
+TYPE_ALIVE_REPLY = 0x13
 MAX_FRAME = 1048576
 DEFAULT_GATEWAY = '169.254.0.2'
 
@@ -117,6 +119,19 @@ def require_response(frames, request, src, dst=TESTER, allow_missing=False):
         x.require(request[0])
     return x
 
+def is_own_answer(frame, dst, request):
+    """True when a diagnostic frame answers this request to dst: right route, right service and, for a positive
+    answer, the same identifier or subfunction. False for an answer that belongs to an earlier request."""
+    data = frame.payload
+    if not _is_route_ok(frame, TESTER, dst) or not data:
+        return False
+    if data[0] == 0x7F:
+        return len(data) < 2 or data[1] == request[0]
+    if data[0] != (request[0] + 0x40) & 0xFF:
+        return False
+    n = _ECHO_BYTES.get(request[0], 0)
+    return all(a == b for a, b in zip(data[1:1 + n], request[1:1 + n]))
+
 class Profile:
     __slots__ = ('name', 'overall_ms', 'quiet_ms', 'slice_us', 'sleep_ms', 'require_complete')
 
@@ -217,16 +232,77 @@ class EnetClient:
         out, self.buf = (self.buf[:n], self.buf[n:])
         return out
 
-    def _read_frame(self):
-        head = self._read_exact(6)
-        total = T.total_length(head)
-        body = self._read_exact(total - 6)
-        frame = T.parse(head + body)
-        self.log('rx', frame)
-        return frame
+    @staticmethod
+    def _is_alive(header):
+        return header[4] << 8 | header[5] == TYPE_ALIVE
 
-    def _receive(self, profile, require_data=True):
+    @staticmethod
+    def _frame_size(header):
+        # an alive check may come without the two addresses, so its length can be 0
+        length = int.from_bytes(header[:4], 'big')
+        if EnetClient._is_alive(header) and length <= MAX_FRAME:
+            return 6 + length
+        return T.total_length(header)
+
+    def _answer_alive(self):
+        self.log('rx', T(TYPE_ALIVE, 0, 0, b''))
+        try:
+            self.send_frame(T(TYPE_ALIVE_REPLY, 0, TESTER, b''))
+        except OSError:
+            pass  # the next read or send reports the lost connection
+
+    def _read_frame(self):
+        while True:
+            head = self._read_exact(6)
+            try:
+                body = self._read_exact(self._frame_size(head) - 6)
+            except (socket.timeout, TimeoutError):
+                self.buf = head + self.buf  # the rest is still on its way: keep the frame whole
+                raise
+            if self._is_alive(head):
+                self._answer_alive()
+                continue
+            frame = T.parse(head + body)
+            self.log('rx', frame)
+            return frame
+
+    def _take_frames(self):
+        """The whole frames in the buffer, alive checks answered and left out. The rest stays in the buffer."""
         frames = []
+        data, self.buf = (self.buf, b'')
+        pos = 0
+        while pos + 6 <= len(data):
+            head = data[pos:pos + 6]
+            try:
+                total = self._frame_size(head)
+            except HsfzError:
+                break
+            if total > len(data) - pos:
+                break
+            if self._is_alive(head):
+                self._answer_alive()
+            else:
+                frame = T.parse(data[pos:pos + total])
+                frames.append(frame)
+                self.log('rx', frame)
+            pos += total
+        self.buf = data[pos:]
+        return frames
+
+    def _drain(self):
+        """Drops what came in since the last request (a late answer), so it cannot pass for the next one."""
+        while select.select([self.sock], [], [], 0)[0]:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                break  # closed: the request itself reports it
+            self.buf += chunk
+        self._take_frames()
+
+    def _receive(self, profile, require_data=True, own=None):
+        """own = (dst, request): leave out the answers to other requests and wait for the one to this request,
+        up to the overall time, instead of stopping at the quiet time after the gateway's echo."""
+        frames = []
+        answered = own is None
         last_data = None
         deadline = time.monotonic() + profile.overall_ms / 1000.0
         complete = False
@@ -234,7 +310,7 @@ class EnetClient:
             now = time.monotonic()
             if now >= deadline:
                 break
-            if frames and last_data is not None and (now - last_data >= profile.quiet_ms / 1000.0):
+            if answered and frames and last_data is not None and (now - last_data >= profile.quiet_ms / 1000.0):
                 complete = True
                 break
             if self.sock is None:
@@ -254,21 +330,17 @@ class EnetClient:
                     break
                 self.buf += chunk
                 last_data = time.monotonic()
-            data, self.buf = (self.buf, b'')
-            pos = 0
-            while pos + 6 <= len(data):
-                try:
-                    total = T.total_length(data[pos:pos + 6])
-                except HsfzError:
-                    break
-                if total > len(data) - pos:
-                    break
-                frame = T.parse(data[pos:pos + total])
+            for frame in self._take_frames():
+                if own is not None and frame.type != TYPE_ECHO:
+                    if frame.type == TYPE_DIAG:
+                        if not is_own_answer(frame, *own):
+                            continue
+                        x = X(frame.payload)
+                        answered = answered or not x.is_pending()
+                    else:
+                        answered = True
                 frames.append(frame)
-                self.log('rx', frame)
-                pos += total
-            if pos < len(data):
-                self.buf = data[pos:]
+            if self.buf:
                 last_data = time.monotonic()
             if profile.sleep_ms:
                 time.sleep(profile.sleep_ms / 1000.0)
@@ -278,16 +350,18 @@ class EnetClient:
             raise HsfzError('The diagnostic response did not finish within the receive window.')
         return frames
 
-    def request(self, dst, request, profile):
+    def request(self, dst, request, profile, own_only=False):
         if not request:
             raise HsfzError('A UDS request is required.')
         with self.lock:
             if not self.connected():
                 raise HsfzError('The ENET gateway is not connected.')
             self.profile = profile
+            own = (dst, request) if own_only else None
             try:
+                self._drain()
                 self.send_frame(T(TYPE_DIAG, TESTER, dst, request))
-                frames = self._receive(profile)
+                frames = self._receive(profile, own=own)
             except (ConnectionResetError, ConnectionAbortedError, OSError) as e:
                 self.log('rx-reset', T(0, 0, 0, b''))
                 try:
@@ -295,7 +369,7 @@ class EnetClient:
                     self.connect()
                     self.profile = profile
                     self.send_frame(T(TYPE_DIAG, TESTER, dst, request))
-                    frames = self._receive(profile)
+                    frames = self._receive(profile, own=own)
                 except (ConnectionResetError, ConnectionAbortedError, OSError) as e2:
                     raise HsfzError('The ENET gateway connection failed: %s' % e2)
             for f in frames:
@@ -303,7 +377,12 @@ class EnetClient:
                     raise HsfzError('The ENET gateway rejected the diagnostic frame.')
             return frames
 
-    def await_one(self, dst, request, timeout_ms):
+    def await_answer(self, dst, request, timeout_ms):
+        """await_one for the coding: what is left of earlier requests is dropped and only an answer to this
+        request counts. The flash keeps await_one, whose sequence is the one proven on the cars."""
+        return self.await_one(dst, request, timeout_ms, own_only=True)
+
+    def await_one(self, dst, request, timeout_ms, own_only=False):
         if not request:
             raise HsfzError('A UDS request is required.')
         if timeout_ms < 1:
@@ -311,6 +390,8 @@ class EnetClient:
         with self.lock:
             if not self.connected():
                 raise HsfzError('The ENET gateway is not connected.')
+            if own_only:
+                self._drain()
             self.send_frame(T(TYPE_DIAG, TESTER, dst, request))
             pending = 0
             deadline = time.monotonic() + timeout_ms / 1000.0
@@ -329,6 +410,8 @@ class EnetClient:
                     raise
                 if frame.type == TYPE_ECHO:
                     deadline = time.monotonic() + timeout_ms / 1000.0
+                    continue
+                if own_only and frame.type == TYPE_DIAG and not is_own_answer(frame, dst, request):
                     continue
                 payload = X(frame.payload)
                 if not (payload.is_pending() and payload.sid == request[0] and _is_route_ok(frame, TESTER, dst)):

@@ -195,7 +195,7 @@ def main():
     flash_cases = [(arch, sc, key) for arch in (flash.ID7, flash.ID8_BDC3, flash.ID8_BCP)
                    for sc, key in (('clean', False), ('pending', False), ('mixed', False), ('clean', True))]
     flash_cases += [(flash.ID7, 'stop3624', False), (flash.ID7, 'seed-timeout', False), (flash.ID7, 'bad-key', False),
-                    (flash.ID7, 'prog-refused', False),
+                    (flash.ID7, 'prog-refused', False), (flash.ID7, 'alive', False),
                     (flash.ID8_BCP, 'mixed', True)]
     for arch, sc, key in flash_cases:
         name = 'flash %s%s' % (arch, ' fix-key' if key else '')
@@ -207,7 +207,7 @@ def main():
                     if sc in TIMED else None)
         record(name, sc, a, b, diffs, st)
 
-    for sc in ('clean', 'busy-readback', 'refuse-activation', 'pending'):
+    for sc in ('clean', 'busy-readback', 'refuse-activation', 'pending', 'alive'):
         if only and 'enroll' not in only:
             break
         a, b, diffs, st = run_pair('enroll', sc, lambda p: py_enroll(p, 2), lambda p: cs_run(dll, ['enroll', ASSETS, str(p), '2']))
@@ -217,7 +217,7 @@ def main():
     svk_now = [str(r) for r in diag.parse_svk(__import__('fake_mgu').svk_payload(__import__('fake_mgu').SVK_ID7)).records]
     blocks = {'3000': '0102', '3001': 'aabbcc', '3002': '05', '37FE': 'ffee'}
     for sc in ('clean', 'pending', 'coding-session-refused', 'write-refused', 'write-silent', 'finalize-refused',
-               'finalize-status'):
+               'finalize-status', 'stale', 'alive'):
         if only and 'coding' not in only:
             break
         folder = make_backup(os.path.join(tmp, 'b-' + sc), VIN_TEXT, blocks, svk_now)
@@ -234,11 +234,12 @@ def main():
         compare_out(a, b, diffs, lambda o: dict(o, log=[l.replace(folder, '<F>') for l in o.get('log', [])]))
         record('coding restore (other BTLD)', sc, a, b, diffs, st)
 
-    for sc, vin in (('clean', VIN_TEXT), ('clean', '')):
+    for sc, vin in (('clean', VIN_TEXT), ('clean', ''), ('slow-block', VIN_TEXT), ('no-answer', VIN_TEXT), ('stale', VIN_TEXT),
+                    ('alive', VIN_TEXT)):
         if only and 'backup' not in only:
             break
-        root_py = os.path.join(tmp, 'bk-py-%s' % (vin or 'novin'))
-        root_cs = os.path.join(tmp, 'bk-cs-%s' % (vin or 'novin'))
+        root_py = os.path.join(tmp, 'bk-py-%s-%s' % (sc, vin or 'novin'))
+        root_cs = os.path.join(tmp, 'bk-cs-%s-%s' % (sc, vin or 'novin'))
         a, b, diffs, st = run_pair('coding backup', sc, lambda p: py_backup(p, root_py, vin),
                                    lambda p: cs_run(dll, ['backup', ASSETS, str(p), root_cs, vin]))
 

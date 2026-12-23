@@ -130,21 +130,21 @@ class PreflightTests(unittest.TestCase):
         # a gateway whose coding read differs the second time must not verify
         svk = diag.read_svk(self.client)
         flip = {'n': 0}
-        original = preflight._read_did
+        original = preflight._ask_did
 
         def flaky(client, dst, ident, profile=preflight.P_CODING):
             if ident == 0x3000:
                 flip['n'] += 1
                 if flip['n'] == 2:
-                    return b'\x99\x99\x99'      # second read of 0x3000 differs
+                    return b'\x99\x99\x99', True      # second read of 0x3000 differs
             return original(client, dst, ident, profile)
 
         with tempfile.TemporaryDirectory() as tmp:
-            preflight._read_did = flaky
+            preflight._ask_did = flaky
             try:
                 result = preflight.backup(self.client, svk, tmp, log=lambda *a: None)
             finally:
-                preflight._read_did = original
+                preflight._ask_did = original
             self.assertFalse(result['verified'])
 
 

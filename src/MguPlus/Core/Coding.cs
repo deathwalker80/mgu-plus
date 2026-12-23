@@ -473,7 +473,7 @@ namespace MguPlus.Core
         private Reply? Send(byte[] payload, string what, int? timeoutMs = null)
         {
             _log("  TX " + Hex.Spaced(payload) + "  (" + what + ")");
-            Response resp = _client.AwaitOne(Hsfz.Mgu, payload, timeoutMs ?? TimeoutMs);
+            Response resp = _client.AwaitAnswer(Hsfz.Mgu, payload, timeoutMs ?? TimeoutMs);
             if (resp.Timeout)
             {
                 _log("  RX nessuna risposta");

@@ -188,6 +188,12 @@ class Tool:
         log('Status: debug/SSH-open state is', 'ON' if state.get('dtc_debug') else 'OFF (or not reported)' if state.get('dtcs') is None else 'OFF')
         return state
 
+    def _log_bootloader(self):
+        """Before a flash: some bootloaders have refused the debug mode after it."""
+        btld = self.svk.find('BTLD', diag.BTLD_MGU) if self.svk is not None else None
+        if btld is not None and diag.refused_bootloader(btld.trip_text()):
+            log('WARNING: bootloader %s: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.' % btld.trip_text())
+
     def _log_battery(self):
         """Legge e scrive nel log la tensione batteria (sola lettura, non ferma nulla)."""
         if self.client is None:
@@ -869,6 +875,7 @@ class Tool:
         arch = args.arch
         self.connect()
         self._log_battery()
+        self._log_bootloader()
         if self.mgu_ip:
             self.probe(self.mgu_ip)
         log('Flash mode: writing the %s debug image.' % ('MGU ID7 (BDC2/BDC3)' if arch == ID7 else arch))

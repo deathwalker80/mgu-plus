@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.3.0
+﻿MGU Plus  -  versione 2.3.1
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.3.0 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.3.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -62,6 +62,10 @@ PRIMA VOLTA SU UN'AUTO (non ancora rootata)
 4. Scegli il "Tipo MGU" (ID7 = software 030.xxx). Se non sei sicuro, FERMATI.
 5. Premi "Flash + Apri SSH". Se per quel VIN non c'è un backup della codifica,
    il programma lo fa prima da solo (sola lettura, in data\preflight).
+   Se un blocco resta senza risposta il backup non risulta verificato e il
+   registro dice quale: rifallo.
+   Se la MGU ha un bootloader che su altre auto ha rifiutato la modalita' debug
+   (014.009.005, 030.016.006, 036.010.043) il programma avvisa prima del flash.
    Nella cartella del backup c'e' anche il file CAFD_....ncd: e' la codifica
    nel formato di E-Sys. Copia la cartella anche fuori dal PC.
    Non scollegare nulla fino alla fine: il flash cancella la codifica e gli

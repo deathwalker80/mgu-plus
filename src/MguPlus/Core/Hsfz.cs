@@ -215,6 +215,9 @@ namespace MguPlus.Core
         public const int TypeDiag = 1;
         public const int TypeEcho = 2;
         public const int TypeReject = 255;
+        /// <summary>The gateway asks whether the tester is still there.</summary>
+        public const int TypeAlive = 0x12;
+        public const int TypeAliveReply = 0x13;
         public const int MaxFrame = 1048576;
         public const string DefaultGateway = "169.254.0.2";
 
@@ -287,6 +290,36 @@ namespace MguPlus.Core
             }
             x?.Require(request[0]);
             return x;
+        }
+
+        /// <summary>
+        /// True when a diagnostic frame answers this request to dst: right route, right service and, for a positive answer,
+        /// the same identifier or subfunction. False for an answer that belongs to an earlier request.
+        /// </summary>
+        public static bool IsOwnAnswer(HFrameRaw frame, byte dst, byte[] request)
+        {
+            byte[] data = frame.Payload;
+            if (!IsRouteOk(frame, Tester, dst) || data.Length == 0)
+            {
+                return false;
+            }
+            if (data[0] == 0x7F)
+            {
+                return data.Length < 2 || data[1] == request[0];
+            }
+            if (data[0] != ((request[0] + 0x40) & 0xFF))
+            {
+                return false;
+            }
+            int n = EchoBytes.TryGetValue(request[0], out int v) ? v : 0;
+            for (int i = 1; i <= n && i < data.Length && i < request.Length; i++)
+            {
+                if (data[i] != request[i])
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         public static bool IsRouteOk(HFrameRaw frame, byte reqSrc, byte reqDst)
@@ -448,15 +481,118 @@ namespace MguPlus.Core
             return outp;
         }
 
+        private static bool IsAlive(byte[] data, int offset)
+        {
+            return ((data[offset + 4] << 8) | data[offset + 5]) == Hsfz.TypeAlive;
+        }
+
+        /// <summary>Size of the frame at offset; an alive check may come without the two addresses, so its length can be 0.</summary>
+        private static int FrameSize(byte[] data, int offset, int available)
+        {
+            if (available >= 6 && IsAlive(data, offset))
+            {
+                uint length = ((uint)data[offset] << 24) | ((uint)data[offset + 1] << 16) | ((uint)data[offset + 2] << 8) | data[offset + 3];
+                if (length <= Hsfz.MaxFrame)
+                {
+                    return 6 + (int)length;
+                }
+            }
+            return HFrameRaw.TotalLength(data, offset, available);
+        }
+
+        private void AnswerAlive()
+        {
+            Journal("rx", new HFrameRaw(Hsfz.TypeAlive, 0, 0, Array.Empty<byte>()));
+            try
+            {
+                SendFrame(new HFrameRaw(Hsfz.TypeAliveReply, 0, Hsfz.Tester, Array.Empty<byte>()));
+            }
+            catch (SocketException)
+            {
+                // the next read or send reports the lost connection
+            }
+        }
+
         private HFrameRaw ReadFrame(DateTime? deadline)
         {
-            byte[] head = ReadExact(6, deadline);
-            int total = HFrameRaw.TotalLength(head, 0, head.Length);
-            byte[] body = ReadExact(total - 6, deadline);
-            byte[] all = Concat(head, body, body.Length);
-            HFrameRaw frame = HFrameRaw.Parse(all, 0, all.Length);
-            Journal("rx", frame);
-            return frame;
+            while (true)
+            {
+                byte[] head = ReadExact(6, deadline);
+                byte[] body;
+                try
+                {
+                    body = ReadExact(FrameSize(head, 0, head.Length) - 6, deadline);
+                }
+                catch (TimeoutException)
+                {
+                    // the rest is still on its way: keep the frame whole
+                    _buf = Concat(head, _buf, _buf.Length);
+                    throw;
+                }
+                if (IsAlive(head, 0))
+                {
+                    AnswerAlive();
+                    continue;
+                }
+                byte[] all = Concat(head, body, body.Length);
+                HFrameRaw frame = HFrameRaw.Parse(all, 0, all.Length);
+                Journal("rx", frame);
+                return frame;
+            }
+        }
+
+        /// <summary>The whole frames in the buffer, alive checks answered and left out. The rest stays in the buffer.</summary>
+        private List<HFrameRaw> TakeFrames()
+        {
+            var frames = new List<HFrameRaw>();
+            byte[] data = _buf;
+            _buf = Array.Empty<byte>();
+            int pos = 0;
+            while (pos + 6 <= data.Length)
+            {
+                int total;
+                try
+                {
+                    total = FrameSize(data, pos, data.Length - pos);
+                }
+                catch (HsfzError)
+                {
+                    break;
+                }
+                if (total > data.Length - pos)
+                {
+                    break;
+                }
+                if (IsAlive(data, pos))
+                {
+                    AnswerAlive();
+                }
+                else
+                {
+                    HFrameRaw frame = HFrameRaw.Parse(data, pos, total);
+                    frames.Add(frame);
+                    Journal("rx", frame);
+                }
+                pos += total;
+            }
+            _buf = data.AsSpan(pos).ToArray();
+            return frames;
+        }
+
+        /// <summary>Drops what came in since the last request (a late answer), so it cannot pass for the next one.</summary>
+        private void Drain()
+        {
+            var chunk = new byte[65536];
+            while (_sock != null && _sock.Poll(0, SelectMode.SelectRead))
+            {
+                int k = _sock.Receive(chunk, 0, chunk.Length, SocketFlags.None);
+                if (k <= 0)
+                {
+                    break; // closed: the request itself reports it
+                }
+                _buf = Concat(_buf, chunk, k);
+            }
+            TakeFrames();
         }
 
         private static double Now()
@@ -464,9 +600,14 @@ namespace MguPlus.Core
             return Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         }
 
-        private List<HFrameRaw> Receive(Profile profile, bool requireData = true)
+        /// <summary>
+        /// With own (dst, request) the answers to other requests are left out and the one to this request is awaited up to
+        /// the overall time, instead of stopping at the quiet time after the gateway's echo.
+        /// </summary>
+        private List<HFrameRaw> Receive(Profile profile, bool requireData = true, (byte dst, byte[] request)? own = null)
         {
             var frames = new List<HFrameRaw>();
+            bool answered = own == null;
             double? lastData = null;
             double deadline = Now() + profile.OverallMs / 1000.0;
             bool complete = false;
@@ -478,7 +619,7 @@ namespace MguPlus.Core
                 {
                     break;
                 }
-                if (frames.Count > 0 && lastData.HasValue && now - lastData.Value >= profile.QuietMs / 1000.0)
+                if (answered && frames.Count > 0 && lastData.HasValue && now - lastData.Value >= profile.QuietMs / 1000.0)
                 {
                     complete = true;
                     break;
@@ -515,32 +656,27 @@ namespace MguPlus.Core
                     _buf = Concat(_buf, chunk, k);
                     lastData = Now();
                 }
-                byte[] data = _buf;
-                _buf = Array.Empty<byte>();
-                int pos = 0;
-                while (pos + 6 <= data.Length)
+                foreach (HFrameRaw frame in TakeFrames())
                 {
-                    int total;
-                    try
+                    if (own != null && frame.Type != Hsfz.TypeEcho)
                     {
-                        total = HFrameRaw.TotalLength(data, pos, data.Length - pos);
+                        if (frame.Type == Hsfz.TypeDiag)
+                        {
+                            if (!Hsfz.IsOwnAnswer(frame, own.Value.dst, own.Value.request))
+                            {
+                                continue;
+                            }
+                            answered = answered || !new Uds(frame.Payload).IsPending;
+                        }
+                        else
+                        {
+                            answered = true;
+                        }
                     }
-                    catch (HsfzError)
-                    {
-                        break;
-                    }
-                    if (total > data.Length - pos)
-                    {
-                        break;
-                    }
-                    HFrameRaw frame = HFrameRaw.Parse(data, pos, total);
                     frames.Add(frame);
-                    Journal("rx", frame);
-                    pos += total;
                 }
-                if (pos < data.Length)
+                if (_buf.Length > 0)
                 {
-                    _buf = data.AsSpan(pos).ToArray();
                     lastData = Now();
                 }
                 if (profile.SleepMs > 0)
@@ -565,7 +701,7 @@ namespace MguPlus.Core
         }
 
         /// <summary>Sends a request and collects the frames of the answer (one reconnect on a socket error).</summary>
-        public List<HFrameRaw> Request(byte dst, byte[] request, Profile profile)
+        public List<HFrameRaw> Request(byte dst, byte[] request, Profile profile, bool ownOnly = false)
         {
             if (request.Length == 0)
             {
@@ -578,11 +714,13 @@ namespace MguPlus.Core
                     throw new HsfzError("The ENET gateway is not connected.");
                 }
                 _profile = profile;
+                (byte, byte[])? own = ownOnly ? (dst, request) : null;
                 List<HFrameRaw> frames;
                 try
                 {
+                    Drain();
                     SendFrame(new HFrameRaw(Hsfz.TypeDiag, Hsfz.Tester, dst, request));
-                    frames = Receive(profile);
+                    frames = Receive(profile, own: own);
                 }
                 catch (Exception e) when (IsTransport(e))
                 {
@@ -593,7 +731,7 @@ namespace MguPlus.Core
                         Connect();
                         _profile = profile;
                         SendFrame(new HFrameRaw(Hsfz.TypeDiag, Hsfz.Tester, dst, request));
-                        frames = Receive(profile);
+                        frames = Receive(profile, own: own);
                     }
                     catch (Exception e2) when (IsTransport(e2))
                     {
@@ -611,8 +749,17 @@ namespace MguPlus.Core
             }
         }
 
+        /// <summary>
+        /// AwaitOne for the coding: what is left of earlier requests is dropped and only an answer to this request counts.
+        /// The flash keeps AwaitOne, whose sequence is the one proven on the cars.
+        /// </summary>
+        public Response AwaitAnswer(byte dst, byte[] request, int timeoutMs)
+        {
+            return AwaitOne(dst, request, timeoutMs, true);
+        }
+
         /// <summary>First answer that is not "response pending" for this request (gateway echoes restart the wait).</summary>
-        public Response AwaitOne(byte dst, byte[] request, int timeoutMs)
+        public Response AwaitOne(byte dst, byte[] request, int timeoutMs, bool ownOnly = false)
         {
             if (request.Length == 0)
             {
@@ -627,6 +774,10 @@ namespace MguPlus.Core
                 if (!Connected)
                 {
                     throw new HsfzError("The ENET gateway is not connected.");
+                }
+                if (ownOnly)
+                {
+                    Drain();
                 }
                 SendFrame(new HFrameRaw(Hsfz.TypeDiag, Hsfz.Tester, dst, request));
                 int pending = 0;
@@ -653,6 +804,10 @@ namespace MguPlus.Core
                     if (frame.Type == Hsfz.TypeEcho)
                     {
                         deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+                        continue;
+                    }
+                    if (ownOnly && frame.Type == Hsfz.TypeDiag && !Hsfz.IsOwnAnswer(frame, dst, request))
+                    {
                         continue;
                     }
                     var payload = new Uds(frame.Payload);

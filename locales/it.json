@@ -539,6 +539,10 @@
     {
       "source": "ERROR: {0}",
       "translation": "ERRORE: {0}"
+    },
+    {
+      "source": "WARNING: bootloader {0}: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.",
+      "translation": "ATTENZIONE: bootloader {0}: altre MGU con questa versione hanno completato il flash ma rifiutato la modalità debug, quindi SSH non si è aperto e la codifica era da ripristinare (idrive7-8-ssh-root #97). Non è certo: su alcune ha funzionato."
     }
   ],
   "log_values": {

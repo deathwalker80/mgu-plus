@@ -56,31 +56,50 @@ namespace MguPlus.Core
         /// <summary>Payload after 62 DID, or null for a negative or absent identifier. Read only.</summary>
         public static byte[]? ReadDid(EnetClient client, byte dst, int ident, Profile? profile = null)
         {
+            return AskDid(client, dst, ident, profile).body;
+        }
+
+        /// <summary>
+        /// The payload (or null) and whether the unit answered: false when it sent nothing for this identifier, not even a
+        /// refusal. The answer is awaited up to the overall time: a slow block is not an absent one.
+        /// </summary>
+        private static (byte[]? body, bool answered) AskDid(EnetClient client, byte dst, int ident, Profile? profile = null)
+        {
             byte[] req = { 0x22, (byte)(ident >> 8), (byte)(ident & 0xFF) };
-            List<HFrameRaw> raw = client.Request(dst, req, profile ?? PCoding);
+            List<HFrameRaw> raw = client.Request(dst, req, profile ?? PCoding, true);
             Uds? x = Hsfz.MatchResponse(raw, dst);
-            if (x == null || x.Negative)
+            if (x == null || x.IsPending)
             {
-                return null;
+                return (null, false);
+            }
+            if (x.Negative)
+            {
+                return (null, true);
             }
             if (x.Data.Length >= 3 && x.Data[0] == 0x62 && x.Data[1] == req[1] && x.Data[2] == req[2])
             {
-                return x.Data.AsSpan(3).ToArray();
+                return (x.Data.AsSpan(3).ToArray(), true);
             }
-            return null;
+            return (null, true);
         }
 
-        private static SortedDictionary<string, string> Scan(EnetClient client, byte dst, int first, int last, string label, Action<string> log)
+        /// <summary>The blocks found; holes gets the identifiers without any answer that have a block after them.</summary>
+        private static SortedDictionary<string, string> Scan(EnetClient client, byte dst, int first, int last, string label, Action<string> log, List<string>? holes = null)
         {
             log("  " + label + " (0x" + first.ToString("X4") + "-0x" + last.ToString("X4") + ")...");
             var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var unanswered = new List<string>();
             int silent = 0;
             for (int d = first; d <= last; d++)
             {
-                byte[]? body = ReadDid(client, dst, d);
+                (byte[]? body, bool answered) = AskDid(client, dst, d);
                 if (body == null)
                 {
                     silent++;
+                    if (!answered)
+                    {
+                        unanswered.Add(d.ToString("X4"));
+                    }
                     if (silent >= MaxSilent)
                     {
                         log("    stopped at 0x" + d.ToString("X4") + ": the unit is no longer answering this range");
@@ -89,6 +108,8 @@ namespace MguPlus.Core
                     continue;
                 }
                 silent = 0;
+                holes?.AddRange(unanswered);
+                unanswered.Clear();
                 found[d.ToString("X4")] = Hex.Lower(body);
             }
             log("    " + found.Count + " block(s)");
@@ -117,7 +138,8 @@ namespace MguPlus.Core
             SvkRecord? cafd = svk.Find("CAFD");
             string cafdText = cafd != null ? cafd.ToString() : "none";
             log("Reading the MGU coding and identification (read-only):");
-            SortedDictionary<string, string> coding = Scan(client, Hsfz.Mgu, CodingFirst, CodingLast, "coding", log);
+            var holes = new List<string>();
+            SortedDictionary<string, string> coding = Scan(client, Hsfz.Mgu, CodingFirst, CodingLast, "coding", log, holes);
             SortedDictionary<string, string> ident = Scan(client, Hsfz.Mgu, IdentFirst, IdentLast, "identification", log);
             log("  verifying the coding (second read)...");
             var diff = new List<string>();
@@ -129,8 +151,9 @@ namespace MguPlus.Core
                     diff.Add(d.Key);
                 }
             }
-            bool verified = diff.Count == 0 && coding.Count > 0;
-            log("    " + (verified ? "identical: " + coding.Count + " blocks" : diff.Count > 0 ? "differences in " + string.Join(", ", diff) : "no coding read"));
+            bool verified = diff.Count == 0 && holes.Count == 0 && coding.Count > 0;
+            log("    " + (verified ? "identical: " + coding.Count + " blocks" : diff.Count > 0 ? "differences in " + string.Join(", ", diff)
+                : holes.Count > 0 ? "no answer for " + string.Join(", ", holes) : "no coding read"));
 
             string safeVin = new string(v.Where(char.IsLetterOrDigit).ToArray());
             string folder = Path.Combine(outRoot, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + (safeVin.Length > 0 ? safeVin : "UNKNOWN"));

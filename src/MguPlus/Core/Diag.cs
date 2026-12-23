@@ -142,6 +142,16 @@ namespace MguPlus.Core
         public const double BatteryLowV = 12.4;
         public const double BatteryVeryLowV = 12.0;
 
+        /// <summary>Bootloaders seen refusing the debug mode (A0 FD = 01) after a complete flash, so with the coding already erased:
+        /// idrive7-8-ssh-root #97, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.</summary>
+        public static readonly string[] A0FdRefusedBtld = { "014.009.005", "030.016.006", "036.010.043" };
+
+        /// <summary>True for a bootloader version of the MGU ("030.016.006") already seen refusing the debug mode.</summary>
+        public static bool RefusedBootloader(string? software)
+        {
+            return software != null && A0FdRefusedBtld.Contains(software);
+        }
+
         public static Variant DetectVariant(Svk svk)
         {
             SvkRecord? btld = null;

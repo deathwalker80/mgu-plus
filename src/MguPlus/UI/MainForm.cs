@@ -1187,6 +1187,28 @@ namespace MguPlus.UI
                     + "Proceed anyway?"), true);
         }
 
+        /// <summary>Before the first flash: a bootloader already seen refusing the debug mode. True = go, false = cancel.</summary>
+        private bool BootloaderOkToProceed()
+        {
+            string? sw = _state?.Car?.Variant?.Software;
+            if (!Diag.RefusedBootloader(sw))
+            {
+                return true;
+            }
+            return Ask(L.T("Bootloader a rischio", "Bootloader at risk"),
+                L.T("Questa MGU ha il bootloader " + sw + ".\n\n"
+                    + "Su altre auto con questa versione il flash è finito bene, ma la MGU ha rifiutato la modalità debug: "
+                    + "SSH non si è aperto e la codifica, cancellata dal flash, era da ripristinare. Gli abbinamenti Digital Key "
+                    + "si perdono comunque.\n\n"
+                    + "Non è certo: su alcune auto con 030.016.006 SSH si è aperto. Aggiornare l'I-Step non risolve e può peggiorare.\n\n"
+                    + "Procedere comunque?",
+                    "This MGU has bootloader " + sw + ".\n\n"
+                    + "On other cars with this version the flash completed, but the MGU refused the debug mode: SSH did not open "
+                    + "and the coding, erased by the flash, had to be restored. The Digital Key pairings are lost anyway.\n\n"
+                    + "It is not certain: on some cars with 030.016.006 SSH opened. Updating the I-Step does not fix it and can make it worse.\n\n"
+                    + "Proceed anyway?"), true);
+        }
+
         // ------------------------------------------------------------------ actions
 
         private void DoCheck()
@@ -1207,6 +1229,10 @@ namespace MguPlus.UI
                 return;
             }
             if (!BatteryOkToProceed("il flash", "the flash"))
+            {
+                return;
+            }
+            if (!BootloaderOkToProceed())
             {
                 return;
             }

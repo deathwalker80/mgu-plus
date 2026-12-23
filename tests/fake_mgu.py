@@ -222,6 +222,19 @@ class FakeMgu:
             self.coding[0x3001] = p[3:]
             return out
         src, body = self._positive(dst, p)
+        block = (p[1] << 8) | p[2] if sid == 0x22 and len(p) == 3 else None
+        if s == 'slow-block' and block == 0x3002:
+            return out + [(0.2, frame(1, src, TESTER, body))]  # later than the quiet time after the echo
+        if s == 'no-answer' and block == 0x3002:
+            return out  # neither the block nor a refusal
+        if s == 'stale' and sid in (0x22, 0x2E, 0x10):
+            # an answer to an earlier request comes before the right one
+            old = bytes((body[0], body[1] ^ 0x01)) + (body[2:3] if sid != 0x10 else b'') + b'\xEE'
+            return out + [(0, frame(1, src, TESTER, old)), (0, frame(1, src, TESTER, body))]
+        if s == 'alive':
+            # the gateway asks whether the tester is still there, with and without the two addresses
+            ask = struct.pack('>IH', 0, 0x12) if self.count % 2 else frame(0x12, 0, TESTER, b'')
+            return out + [(0, ask), (0, frame(1, src, TESTER, body))]
         return out + [(0, frame(1, src, TESTER, body))]
 
     def _nth_transfer(self):

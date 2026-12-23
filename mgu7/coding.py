@@ -221,7 +221,7 @@ class Restorer:
     # trasporto
     def _send(self, payload, what, timeout_ms=None):
         self.log('  TX %s  (%s)' % (_hex(payload), what))
-        resp = self.client.await_one(MGU, payload, timeout_ms or self.timeout_ms)
+        resp = self.client.await_answer(MGU, payload, timeout_ms or self.timeout_ms)
         if resp.timeout:
             self.log('  RX nessuna risposta')
             return None

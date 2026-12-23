@@ -1,11 +1,18 @@
 <!-- prerelease -->
-## MGU Plus 2.3.0 (beta, da provare in auto)
+## MGU Plus 2.3.1 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.3.1
+- Backup della codifica: se la MGU rispondeva in ritardo, un blocco poteva mancare dal backup, che risultava comunque verificato. Ora il programma aspetta la risposta; se un blocco resta senza risposta il backup non è verificato e il registro dice quale. Consigliato rifare i backup fatti con le versioni precedenti, se la codifica è ancora quella originale.
+- Ripristino della codifica: una risposta in ritardo a una richiesta precedente non viene più presa per quella successiva. Poteva fermare il ripristino con un errore falso.
+- Il programma risponde al controllo di connessione del gateway ENET (alive check) invece di scambiarlo per una risposta della MGU.
+- Prima del flash avvisa se il bootloader è uno di quelli che su altre auto hanno rifiutato la modalità debug dopo il flash (014.009.005, 030.016.006, 036.010.043; idrive7-8-ssh-root #97, #79, #62). È un avviso, non un blocco: su alcune auto con 030.016.006 SSH si è aperto.
+- README: tolto il consiglio di aggiornare l'I-Step prima di iniziare, ritirato anche dall'autore di idrive7-8-ssh-root.
 
 ### Novità della 2.3.0
 - Il controllo delle versioni installate ora legge soltanto (`status --read-only`). Prima usava `status` come root, che sulla head unit può anche riparare elenchi, servizi e app. Con un deploy tool più vecchio della 0.8.10 la sola lettura non esiste: il registro lo dice.

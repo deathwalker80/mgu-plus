@@ -405,6 +405,16 @@ namespace MguPlus.Core
             return state;
         }
 
+        /// <summary>Before a flash: some bootloaders have refused the debug mode after it.</summary>
+        private void LogBootloader()
+        {
+            SvkRecord? btld = _svk?.Find("BTLD", Diag.BtldMgu);
+            if (btld != null && Diag.RefusedBootloader(btld.TripText))
+            {
+                L("WARNING: bootloader " + btld.TripText + ": other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.");
+            }
+        }
+
         private void LogBattery()
         {
             if (_client == null)
@@ -1292,6 +1302,7 @@ namespace MguPlus.Core
             _vin = _args.Vin;
             Connect();
             LogBattery();
+            LogBootloader();
             if (!string.IsNullOrEmpty(_mguIp))
             {
                 Probe(_mguIp);

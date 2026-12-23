@@ -451,12 +451,14 @@ the unit - treat them like passwords.
   ID8-BCP), whatever software level the unit is on. It gates on the head unit
   type (BTLD `00003F36`), not on a particular I-Step, so a newer or older
   software level does not put your car out of scope.
-- **Should I update the I-Step first?** **Yes - updating the I-Step (ISTA/E-Sys,
-  or the dealer) before you start is recommended.** It is not required - the tool
-  works on the stock software of any version - but a current I-Step gives you
-  the known-good software level, fewer surprises with the flash and enrollment,
-  and the fixes BMW shipped for the head unit. If your car is already on a recent
-  I-Step, there is nothing to do.
+- **Should I update the I-Step first?** **No, not for this tool.** Some units
+  complete the flash but refuse the debug mode (`A0 FD` = 01), and the reports
+  point at the bootloader: on the same hardware `BTLD 030.010.012` accepted and
+  the newer `030.016.006` refused. An update can bring in a bootloader that
+  refuses, and the author of the upstream tool withdrew the advice to update
+  ([#62](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/62),
+  [#97](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/97)).
+  The cause is not proven: on some units with `030.016.006` port 22 opened.
 - **What is not supported?** NBT/EVO head units (iDrive 6 and older). The tool
   refuses them up front rather than writing anything.
 
