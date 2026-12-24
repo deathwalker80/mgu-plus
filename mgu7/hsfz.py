@@ -346,7 +346,7 @@ class EnetClient:
                 time.sleep(profile.sleep_ms / 1000.0)
         if require_data and (not frames):
             raise HsfzError('No diagnostic response arrived within %d ms.' % profile.overall_ms)
-        if frames and profile.require_complete and (not complete):
+        if frames and answered and profile.require_complete and (not complete):
             raise HsfzError('The diagnostic response did not finish within the receive window.')
         return frames
 

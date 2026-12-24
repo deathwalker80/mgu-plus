@@ -132,8 +132,8 @@ namespace MguPlus.Core
         public const string Id7Btld = "00003F36";
         public const string Mgu18HwelPrefix = "00005F3";
         /// <summary>Other iDrive 7 MGU hardware seen on real cars with BTLD 00003F36 and the 030 software train: 0000786A (G30 LCI,
-        /// idrive7-8-ssh-root #70 and #71) and 0000786C (G05 X5 45e, #86). Recognised as ID7 only together with software 030.</summary>
-        public static readonly string[] Id7Hwel030 = { "0000786A", "0000786C" };
+        /// idrive7-8-ssh-root #70 and #71), 0000786C (G05 X5 45e, #86) and 0000786E (G08 X3 2023, #105). Recognised as ID7 only together with software 030.</summary>
+        public static readonly string[] Id7Hwel030 = { "0000786A", "0000786C", "0000786E" };
 
         public const byte Dme = 0x12;
         public static readonly byte[] RequestBatteryObd = { 0x01, 0x42 };
@@ -143,7 +143,7 @@ namespace MguPlus.Core
         public const double BatteryVeryLowV = 12.0;
 
         /// <summary>Bootloaders seen refusing the debug mode (A0 FD = 01) after a complete flash, so with the coding already erased:
-        /// idrive7-8-ssh-root #97, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.</summary>
+        /// idrive7-8-ssh-root #97, #105, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.</summary>
         public static readonly string[] A0FdRefusedBtld = { "014.009.005", "030.016.006", "036.010.043" };
 
         /// <summary>True for a bootloader version of the MGU ("030.016.006") already seen refusing the debug mode.</summary>
@@ -314,7 +314,7 @@ namespace MguPlus.Core
 
         public static Svk ReadSvk(EnetClient client, byte dst = Hsfz.Mgu)
         {
-            List<HFrameRaw> raw = client.Request(dst, RequestSvk, Hsfz.PSvk);
+            List<HFrameRaw> raw = client.Request(dst, RequestSvk, Hsfz.PSvk, true);
             Uds? x = Hsfz.MatchResponse(raw, dst);
             if (x == null)
             {
@@ -351,7 +351,7 @@ namespace MguPlus.Core
 
         public static string[] ReadMguIp(EnetClient client, byte dst = Hsfz.Mgu)
         {
-            List<HFrameRaw> raw = client.Request(dst, RequestIp, Hsfz.PReadIp);
+            List<HFrameRaw> raw = client.Request(dst, RequestIp, Hsfz.PReadIp, true);
             Uds? x = Hsfz.MatchResponse(raw, dst);
             if (x == null)
             {
@@ -367,7 +367,7 @@ namespace MguPlus.Core
             List<HFrameRaw> raw;
             try
             {
-                raw = client.Request(dst, RequestBatteryObd, Hsfz.PReadIp);
+                raw = client.Request(dst, RequestBatteryObd, Hsfz.PReadIp, true);
             }
             catch (Exception e) when (e is HsfzError || e is System.Net.Sockets.SocketException || e is System.IO.IOException)
             {
@@ -410,7 +410,7 @@ namespace MguPlus.Core
 
         public static List<string> ReadDtcs(EnetClient client, byte dst = Hsfz.Mgu, Profile? profile = null)
         {
-            List<HFrameRaw> raw = client.Request(dst, RequestDtc, profile ?? Hsfz.PIstep);
+            List<HFrameRaw> raw = client.Request(dst, RequestDtc, profile ?? Hsfz.PIstep, true);
             Uds? x = Hsfz.MatchResponse(raw, dst);
             if (x == null)
             {
@@ -428,6 +428,18 @@ namespace MguPlus.Core
                 }
             }
             return codes;
+        }
+
+        private static readonly (string code, string text)[] AudioFaults =
+        {
+            ("B7F87B", "WARNING: fault B7F87B on the head unit (audio configuration mismatch): the audio part of the coding does not match the car, so the sound can be flat. Restore the coding from the backup taken before the flash, or code HU_MGU with E-Sys."),
+            ("B7F500", "WARNING: fault B7F500 on the head unit (microphone not calibrated): the sound stays flat until the calibration is done with ISTA; MGU Plus cannot do it."),
+        };
+
+        /// <summary>What the audio faults seen after a flash mean (idrive7-8-ssh-root #73 and #98), one line each.</summary>
+        public static List<string> AudioNotes(List<string>? dtcs)
+        {
+            return AudioFaults.Where(f => dtcs != null && dtcs.Contains(f.code)).Select(f => f.text).ToList();
         }
 
         public sealed class DebugState
@@ -454,7 +466,7 @@ namespace MguPlus.Core
         /// <summary>31 02 A0 FD: "missing" when nothing answered, "confirmed" on the routine's positive answer.</summary>
         public static string CloseSsh(EnetClient client, byte dst = Hsfz.Mgu)
         {
-            List<HFrameRaw> raw = client.Request(dst, RoutineDebugStop, Hsfz.PAdvanced);
+            List<HFrameRaw> raw = client.Request(dst, RoutineDebugStop, Hsfz.PAdvanced, true);
             Uds? x = Hsfz.MatchResponse(raw, dst);
             if (x == null || x.Data.Length == 0)
             {

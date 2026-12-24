@@ -393,6 +393,10 @@ namespace MguPlus.Core
             {
                 L("DTC B7F8E5 (Debugging active / SSH is active!!!): " + (state.DtcDebug == true ? "PRESENT" : "absent"));
             }
+            foreach (string note in Diag.AudioNotes(state.Dtcs))
+            {
+                L(note);
+            }
             if (!string.IsNullOrEmpty(_mguIp))
             {
                 Probe(_mguIp);
@@ -411,7 +415,7 @@ namespace MguPlus.Core
             SvkRecord? btld = _svk?.Find("BTLD", Diag.BtldMgu);
             if (btld != null && Diag.RefusedBootloader(btld.TripText))
             {
-                L("WARNING: bootloader " + btld.TripText + ": other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.");
+                L("WARNING: bootloader " + btld.TripText + ": other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.");
             }
         }
 
@@ -493,7 +497,7 @@ namespace MguPlus.Core
                 {
                     _client.Connect();
                     Diag.DebugState state = Diag.ReadDebugState(_client);
-                    L("DTC B7F8E5 (debug/SSH active): " + (state.DtcDebug == true ? "PRESENT" : "absent"));
+                    L("DTC B7F8E5 (debug/SSH active): " + (state.DtcDebug == true ? "PRESENT" : state.Dtcs == null ? "not read" : "absent"));
                 }
                 catch (Exception e) when (e is HsfzError || e is System.Net.Sockets.SocketException || e is IOException)
                 {
@@ -951,6 +955,10 @@ namespace MguPlus.Core
                 catch (Exception e) when (e is HsfzError || e is IOException || e is System.Net.Sockets.SocketException)
                 {
                     L("Battery voltage not read: " + e.Message);
+                }
+                foreach (string note in Diag.AudioNotes(Diag.ReadDebugState(_client).Dtcs))
+                {
+                    L(note);
                 }
             }
             state.Car = car;

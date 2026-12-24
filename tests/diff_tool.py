@@ -128,13 +128,17 @@ def main():
             ('disable ssh', ['disable', '--vin', VIN_TEXT] + COMMON),
             ('store-restart', ['store-restart', '--vin', VIN_TEXT] + COMMON),
         ]
+    # the same actions against a unit that behaves differently (tests/fake_mgu.py)
+    scenarios = {'status audio-faults': 'audio-faults', 'check audio-faults': 'audio-faults', 'status slow': 'slow',
+                 'check slow': 'slow', 'close slow': 'slow-pending'}
+    runs += [(name, [name.split()[0], '--vin', VIN_TEXT] + COMMON) for name in scenarios]
     bad = 0
     for name, argv in runs:
         if only and name not in only:
             continue
         if akf:
             shutil.copyfile(akf + '.base', akf)
-        s1 = FakeMgu('clean', 6801)
+        s1 = FakeMgu(scenarios.get(name, 'clean'), 6801)
         t0 = time.time()
         a = py_tool(argv, py_root)
         t1 = time.time()
@@ -142,7 +146,7 @@ def main():
         time.sleep(0.3)
         if akf:
             shutil.copyfile(akf + '.base', akf)
-        s2 = FakeMgu('clean', 6801)
+        s2 = FakeMgu(scenarios.get(name, 'clean'), 6801)
         b = cs_tool(dll, argv, cs_root)
         t2 = time.time()
         s2.close()

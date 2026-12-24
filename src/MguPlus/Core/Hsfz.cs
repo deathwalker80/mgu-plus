@@ -688,7 +688,7 @@ namespace MguPlus.Core
             {
                 throw new HsfzError("No diagnostic response arrived within " + profile.OverallMs + " ms.");
             }
-            if (frames.Count > 0 && profile.RequireComplete && !complete)
+            if (frames.Count > 0 && answered && profile.RequireComplete && !complete)
             {
                 throw new HsfzError("The diagnostic response did not finish within the receive window.");
             }

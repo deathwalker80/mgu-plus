@@ -294,7 +294,7 @@ namespace MguPlus.Core
         /// <summary>31 01 A6 71: the challenge identity (64 hex characters) and the raw answer.</summary>
         public static (string challenge, byte[] payload) ReadChallenge(EnetClient client, byte dst = Hsfz.Mgu)
         {
-            List<HFrameRaw> raw = client.Request(dst, RoutineChallenge, Hsfz.PAdvanced);
+            List<HFrameRaw> raw = client.Request(dst, RoutineChallenge, Hsfz.PAdvanced, true);
             ValidateRoutineResponse(raw, RoutineChallenge, dst);
             byte[] payload = Hsfz.MatchResponse(raw, dst)!.Data;
             return (ExtractChallengeText(payload), payload);
@@ -333,7 +333,7 @@ namespace MguPlus.Core
         public static int InstallCertificate(EnetClient client, EnrolledCertificate certificate, byte[] pmoCertificatePem, byte dst = Hsfz.Mgu)
         {
             byte[] request = BuildInstallRequest(certificate, pmoCertificatePem);
-            List<HFrameRaw> raw = client.Request(dst, request, Hsfz.PAdvanced);
+            List<HFrameRaw> raw = client.Request(dst, request, Hsfz.PAdvanced, true);
             Uds x = ValidateRoutineResponse(raw, request, dst, "install");
             byte[] data = x.Data;
             if (data.Length < 5 || data[1] != RoutineInstall[1] || data[2] != RoutineInstall[2] || data[3] != RoutineInstall[3])
@@ -348,7 +348,7 @@ namespace MguPlus.Core
         {
             for (int attempt = 0; attempt < retries; attempt++)
             {
-                List<HFrameRaw> raw = client.Request(dst, DidReadback, Hsfz.PAdvanced);
+                List<HFrameRaw> raw = client.Request(dst, DidReadback, Hsfz.PAdvanced, true);
                 Uds? x = Hsfz.MatchResponse(raw, dst);
                 if (x != null && !x.Negative)
                 {

@@ -66,13 +66,14 @@ class Svk:
 ID7_BTLD = '00003F36'          # il bootloader della MGU iDrive 7 (anche ID8 BDC3, per i dati finora)
 MGU18_HWEL_PREFIX = '00005F3'
 # Other iDrive 7 MGU hardware seen on real cars with BTLD 00003F36 and the 030 software
-# train: 0000786A (G30 LCI, idrive7-8-ssh-root #70 and #71) and 0000786C (G05 X5 45e, #86).
+# train: 0000786A (G30 LCI, idrive7-8-ssh-root #70 and #71), 0000786C (G05 X5 45e, #86) and
+# 0000786E (G08 X3 2023, #105).
 # Recognised as ID7 only together with software 030.
-ID7_HWEL_030 = ('0000786A', '0000786C')  # hardware MGU18 (iDrive 7): visto 00005F31, 00005F32
+ID7_HWEL_030 = ('0000786A', '0000786C', '0000786E')  # hardware MGU18 (iDrive 7): visto 00005F31, 00005F32
 
 
 # Bootloaders seen refusing the debug mode (A0 FD = 01) after a complete flash, so with the coding already
-# erased: idrive7-8-ssh-root #97, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.
+# erased: idrive7-8-ssh-root #97, #105, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.
 A0FD_REFUSED_BTLD = ('014.009.005', '030.016.006', '036.010.043')
 
 
@@ -174,7 +175,7 @@ def _svk_record_at(body, i):
     return i + 7 < len(body) and body[i] in SVK_TYPES and (body[i + 1] == 0) and (body[i + 2] == 0)
 
 def read_svk(client, dst=MGU):
-    raw = client.request(dst, REQUEST_SVK, P_SVK)
+    raw = client.request(dst, REQUEST_SVK, P_SVK, own_only=True)
     x = match_response(raw, dst)
     if x is None:
         raise DiagError('The MGU returned no complete identification response.')
@@ -195,7 +196,7 @@ def parse_mgu_ip(payload, dst=MGU):
     return tuple(texts)
 
 def read_mgu_ip(client, dst=MGU):
-    raw = client.request(dst, REQUEST_IP, P_READ_IP)
+    raw = client.request(dst, REQUEST_IP, P_READ_IP, own_only=True)
     x = match_response(raw, dst)
     if x is None:
         raise DiagError('The MGU returned no IP-configuration response.')
@@ -211,7 +212,7 @@ def read_battery(client, dst=DME):
     servizio 01 PID 42 (formula standard (256*A+B)/1000 V). SOLO lettura.
     Ritorna i Volt (float) oppure None se la centralina non risponde."""
     try:
-        raw = client.request(dst, REQUEST_BATTERY_OBD, P_READ_IP)
+        raw = client.request(dst, REQUEST_BATTERY_OBD, P_READ_IP, own_only=True)
     except (HsfzError, UdsReject, DiagError, OSError):
         return None
     x = match_response(raw, dst)
@@ -246,7 +247,7 @@ def battery_level(volts):
 
 
 def read_dtcs(client, dst=MGU, profile=P_ISTEP):
-    raw = client.request(dst, REQUEST_DTC, profile)
+    raw = client.request(dst, REQUEST_DTC, profile, own_only=True)
     x = match_response(raw, dst)
     if x is None:
         raise DiagError('The MGU returned no DTC response.')
@@ -259,11 +260,22 @@ def read_dtcs(client, dst=MGU, profile=P_ISTEP):
             codes.append(code)
     return codes
 
+AUDIO_FAULTS = (
+    ('B7F87B', 'WARNING: fault B7F87B on the head unit (audio configuration mismatch): the audio part of the coding does not match the car, so the sound can be flat. Restore the coding from the backup taken before the flash, or code HU_MGU with E-Sys.'),
+    ('B7F500', 'WARNING: fault B7F500 on the head unit (microphone not calibrated): the sound stays flat until the calibration is done with ISTA; MGU Plus cannot do it.'),
+)
+
+
+def audio_notes(dtcs):
+    """What the audio faults seen after a flash mean (idrive7-8-ssh-root #73 and #98), one line each."""
+    return [text for code, text in AUDIO_FAULTS if code in (dtcs or [])]
+
+
 def debug_state(client, dst=MGU, include_results=False):
     state = {'debug': None, 'dtc_debug': None, 'dtcs': None}
     if include_results:
         try:
-            raw = client.request(dst, ROUTINE_DEBUG_RESULTS, P_ADVANCED)
+            raw = client.request(dst, ROUTINE_DEBUG_RESULTS, P_ADVANCED, own_only=True)
             x = match_response(raw, dst)
             if x is not None:
                 x.require(ROUTINE_DEBUG_RESULTS[0])
@@ -278,7 +290,7 @@ def debug_state(client, dst=MGU, include_results=False):
     return state
 
 def close_ssh(client, dst=MGU):
-    raw = client.request(dst, ROUTINE_DEBUG_STOP, P_ADVANCED)
+    raw = client.request(dst, ROUTINE_DEBUG_STOP, P_ADVANCED, own_only=True)
     x = match_response(raw, dst)
     if x is None or not x.data or (not len(x.data)):
         return 'missing'

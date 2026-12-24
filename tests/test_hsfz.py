@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fake_mgu  # noqa: E402
-from mgu7 import diag, hsfz, preflight  # noqa: E402
+from mgu7 import diag, enroll, hsfz, preflight  # noqa: E402
 
 WRITE_0 = bytes.fromhex('2E 30 00 01')
 WRITE_1 = bytes.fromhex('2E 30 01 02')
@@ -32,6 +32,13 @@ class SplitMgu(fake_mgu.FakeMgu):
     def _answer(self, ftype, src, dst, p):
         raw = fake_mgu.frame(1, dst, src, bytes((p[0] + 0x40,)) + p[1:3])
         return [(0, raw[:7]), (0.3, raw[7:])]
+
+
+class MuteMgu(fake_mgu.FakeMgu):
+    """The gateway echoes the request and the unit never answers."""
+
+    def _answer(self, ftype, src, dst, p):
+        return [(0, fake_mgu.frame(2, src, dst, p))]
 
 
 class HsfzTests(unittest.TestCase):
@@ -88,6 +95,33 @@ class HsfzTests(unittest.TestCase):
         self.assertNotIn('3002', result['coding'])
         self.assertFalse(result['verified'])
         self.assertIn('    no answer for 3002', lines)
+
+    def test_slow_units_are_read_and_enrolled(self):
+        for scenario in ('slow', 'slow-pending'):
+            with self.subTest(scenario):
+                client = self.open(fake_mgu.FakeMgu(scenario))
+                self.assertTrue(diag.read_svk(client).is_supported_mgu())
+                self.assertEqual(diag.read_mgu_ip(client)[0], '169.254.199.99')
+                self.assertEqual(diag.read_battery(client), 12.602)
+                self.assertTrue(diag.debug_state(client)['dtc_debug'])
+                self.assertEqual(diag.close_ssh(client), 'confirmed')
+                self.assertEqual(len(enroll.read_challenge(client)[0]), 64)
+                self.assertTrue(enroll.readback_certificate_address(client))
+
+    def test_a_unit_without_answer_reads_as_before(self):
+        client = self.open(MuteMgu())
+        self.assertEqual(diag.close_ssh(client), 'missing')
+        self.assertIsNone(diag.debug_state(client)['dtcs'])
+
+    def test_audio_faults_are_explained(self):
+        client = self.open(fake_mgu.FakeMgu('audio-faults'))
+        notes = diag.audio_notes(diag.debug_state(client)['dtcs'])
+        self.assertEqual([n.split()[2] for n in notes], ['B7F87B', 'B7F500'])
+        self.assertEqual(diag.audio_notes(None), [])
+
+    def test_hardware_786e_is_id7(self):
+        svk = diag.parse_svk(fake_mgu.svk_payload([(1, 0x786E, 1, 3, 2), (6, 0x3F36, 30, 16, 6)]))
+        self.assertEqual(diag.detect_variant(svk)['code'], 'id7')
 
     def test_bootloaders_that_refused(self):
         for version in ('014.009.005', '030.016.006', '036.010.043'):

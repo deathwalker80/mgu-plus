@@ -160,7 +160,7 @@ def pem_encode(der, label):
     return '-----BEGIN %s-----\r\n%s\r\n-----END %s-----\r\n' % (label, '\r\n'.join(lines), label)
 
 def read_challenge(client, dst=MGU):
-    raw = client.request(dst, ROUTINE_CHALLENGE, P_ADVANCED)
+    raw = client.request(dst, ROUTINE_CHALLENGE, P_ADVANCED, own_only=True)
     validate_routine_response(raw, ROUTINE_CHALLENGE, dst)
     payload = match_response(raw, dst).data
     filtered = [c for c in payload.decode('ascii', 'replace').upper() if c in '0123456789ABCDEF']
@@ -200,7 +200,7 @@ def install_certificate(client, certificate, pmo_certificate_pem, dst=MGU):
     value means the unit rejected activation and the caller must treat the
     enrollment as failed. Raises EnrollError on a malformed reply."""
     request = build_install_request(certificate, pmo_certificate_pem)
-    raw = client.request(dst, request, P_ADVANCED)
+    raw = client.request(dst, request, P_ADVANCED, own_only=True)
     x = validate_routine_response(raw, request, dst, 'install')
     data = x.data
     if len(data) < 5 or data[1:4] != ROUTINE_INSTALL[1:4]:
@@ -220,7 +220,7 @@ def readback_certificate_address(client, dst=MGU, retries=5, backoff_s=0.3):
     never clears must NOT abort the enroll or discard the key bundle - the caller
     treats a False here as a non-fatal warning."""
     for attempt in range(retries):
-        raw = client.request(dst, DID_READBACK, P_ADVANCED)
+        raw = client.request(dst, DID_READBACK, P_ADVANCED, own_only=True)
         x = match_response(raw, dst)
         if x is not None and not x.negative:
             try:

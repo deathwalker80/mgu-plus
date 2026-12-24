@@ -193,7 +193,9 @@
     "Refusing to flash: this unit's BTLD is not 00003F36, so it is outside the supported MGU ID7/ID8 debug catalog. (Use --force to override.)": "Flash rifiutato: il BTLD di questa unità non è 00003F36, quindi non è una MGU ID7/ID8 supportata.",
     "WARNING: the coding read is incomplete or did not verify - do not rely on it as your only backup.": "ATTENZIONE: la lettura della codifica è incompleta o non verificata - non farci affidamento come unico backup.",
     "Done. Copy this folder off the machine before flashing.": "FATTO. Copia questa cartella anche fuori dal PC prima del flash.",
-    "DONE: dry run, nothing sent to the head unit.": "FATTO: prova a vuoto, nulla inviato alla head unit."
+    "DONE: dry run, nothing sent to the head unit.": "FATTO: prova a vuoto, nulla inviato alla head unit.",
+    "WARNING: fault B7F87B on the head unit (audio configuration mismatch): the audio part of the coding does not match the car, so the sound can be flat. Restore the coding from the backup taken before the flash, or code HU_MGU with E-Sys.": "ATTENZIONE: errore B7F87B sulla head unit (configurazione audio incoerente): la parte audio della codifica non corrisponde all’auto, quindi il suono può essere piatto. Ripristina la codifica dal backup fatto prima del flash, oppure codifica HU_MGU con E-Sys.",
+    "WARNING: fault B7F500 on the head unit (microphone not calibrated): the sound stays flat until the calibration is done with ISTA; MGU Plus cannot do it.": "ATTENZIONE: errore B7F500 sulla head unit (microfono non calibrato): il suono resta piatto finché non si fa la calibrazione con ISTA; MGU Plus non può farla."
   },
   "logs": [
     {
@@ -541,8 +543,8 @@
       "translation": "ERRORE: {0}"
     },
     {
-      "source": "WARNING: bootloader {0}: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.",
-      "translation": "ATTENZIONE: bootloader {0}: altre MGU con questa versione hanno completato il flash ma rifiutato la modalità debug, quindi SSH non si è aperto e la codifica era da ripristinare (idrive7-8-ssh-root #97). Non è certo: su alcune ha funzionato."
+      "source": "WARNING: bootloader {0}: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.",
+      "translation": "ATTENZIONE: bootloader {0}: altre MGU con questa versione hanno completato il flash ma rifiutato la modalità debug, quindi SSH non si è aperto e la codifica era da ripristinare (idrive7-8-ssh-root #97 e #105). Non è certo: su alcune ha funzionato."
     }
   ],
   "log_values": {
@@ -559,6 +561,7 @@
     "install": "installazione",
     "removal": "rimozione",
     "it holds default values": "contiene i valori di default",
-    "it is not valid": "non è valida"
+    "it is not valid": "non è valida",
+    "not read": "non letto"
   }
 }

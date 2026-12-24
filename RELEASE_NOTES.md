@@ -1,11 +1,17 @@
 <!-- prerelease -->
-## MGU Plus 2.3.1 (beta, da provare in auto)
+## MGU Plus 2.3.2 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.3.2
+- MGU lente a rispondere: lettura della vettura (versioni, IP, batteria, errori), chiusura SSH e attivazione SSH aspettano la risposta vera. Prima, se la MGU diceva "attendi" (7F xx 78) o taceva per qualche decimo di secondo, il programma lo prendeva per un rifiuto o per una mancata risposta e poteva fermarsi. La sequenza del flash non cambia.
+- Riconosciuto da solo l'hardware 0000786E con software 030 (iDrive 7, X3 G08 2023; idrive7-8-ssh-root #105).
+- "Connetti vettura" segnala nel registro gli errori audio B7F87B (codifica audio non coerente) e B7F500 (microfono non calibrato) e dice cosa fare.
+- Dopo il riavvio della MGU il registro dice "non letto" se gli errori non si leggono, invece di "assente".
 
 ### Novità della 2.3.1
 - Backup della codifica: se la MGU rispondeva in ritardo, un blocco poteva mancare dal backup, che risultava comunque verificato. Ora il programma aspetta la risposta; se un blocco resta senza risposta il backup non è verificato e il registro dice quale. Consigliato rifare i backup fatti con le versioni precedenti, se la codifica è ancora quella originale.

@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.3.1
+﻿MGU Plus  -  versione 2.3.2
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.3.1 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.3.2 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -129,6 +129,11 @@ SE QUALCOSA NON VA
   stesso punto. Aggiornare l'I-Step puo' risolvere, non e' garantito.
   Se dopo il tentativo l'auto segnala la modalita' trasporto (errore 026300),
   cancellala con ISTA: "Esci da programmazione" non la tocca.
+- Suono piatto dopo il flash (Harman Kardon, Bowers & Wilkins): premi "Connetti
+  vettura" e guarda il registro. B7F87B = la codifica audio non e' completa:
+  ripristinala dal backup o con E-Sys (il ripristino di BimmerCode su alcune auto
+  resta parziale senza dirlo). B7F500 = microfono da calibrare con ISTA. Su una
+  G20 il suono e' tornato rifacendo entrambe le cose (idrive7-8-ssh-root #98).
 - La chiave SSH di root la gestisce il programma da solo: è quella contenuta
   nell'immagine di debug (dentro il programma) e dopo il flash viene salvata anche in
   data\enrollments\<VIN>\. Non va scelta né copiata.

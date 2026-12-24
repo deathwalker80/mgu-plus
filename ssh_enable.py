@@ -181,6 +181,8 @@ class Tool:
         state = diag.debug_state(self.client)
         if state.get('dtcs') is not None:
             log('DTC B7F8E5 (Debugging active / SSH is active!!!):', 'PRESENT' if state['dtc_debug'] else 'absent')
+        for note in diag.audio_notes(state.get('dtcs')):
+            log(note)
         if self.mgu_ip:
             self.probe(self.mgu_ip)
         else:
@@ -192,7 +194,7 @@ class Tool:
         """Before a flash: some bootloaders have refused the debug mode after it."""
         btld = self.svk.find('BTLD', diag.BTLD_MGU) if self.svk is not None else None
         if btld is not None and diag.refused_bootloader(btld.trip_text()):
-            log('WARNING: bootloader %s: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97). It is not certain: on some units it worked.' % btld.trip_text())
+            log('WARNING: bootloader %s: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.' % btld.trip_text())
 
     def _log_battery(self):
         """Legge e scrive nel log la tensione batteria (sola lettura, non ferma nulla)."""
@@ -295,7 +297,7 @@ class Tool:
             try:
                 self.client.connect()
                 state = diag.debug_state(self.client)
-                log('DTC B7F8E5 (debug/SSH active): %s' % ('PRESENT' if state.get('dtc_debug') else 'absent'))
+                log('DTC B7F8E5 (debug/SSH active): %s' % ('PRESENT' if state.get('dtc_debug') else 'not read' if state.get('dtcs') is None else 'absent'))
             except (hsfz.HsfzError, hsfz.UdsReject, diag.DiagError, OSError) as e:
                 log('diag not back yet after restart (%s)' % e)
             ok, ms = enroll.probe_port(host, 22, 15.0)
@@ -619,6 +621,8 @@ class Tool:
                     log('Battery voltage: not readable (engine ECU did not answer OBD 01 42).')
             except (hsfz.HsfzError, hsfz.UdsReject, diag.DiagError, OSError) as e:
                 log('Battery voltage not read: %s' % e)
+            for note in diag.audio_notes(diag.debug_state(self.client).get('dtcs')):
+                log(note)
         state['car'] = car
         root = {'active': False, 'reason': None}
         identity = None

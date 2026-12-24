@@ -157,6 +157,8 @@ class FakeMgu:
         if sid == 0x3E:
             return src, bytes((0x7E, 0x00))
         if sid == 0x19:
+            if self.scenario == 'audio-faults':
+                return src, bytes.fromhex('59 02 FF B7 F8 7B 2F B7 F5 00 08')
             return src, bytes.fromhex('59 02 FF B7 F8 E5 2F 12 34 56 08')
         if sid == 0x01 and dst == DME:
             return src, bytes.fromhex('41 42 31 3A')
@@ -225,6 +227,10 @@ class FakeMgu:
         block = (p[1] << 8) | p[2] if sid == 0x22 and len(p) == 3 else None
         if s == 'slow-block' and block == 0x3002:
             return out + [(0.2, frame(1, src, TESTER, body))]  # later than the quiet time after the echo
+        if s == 'slow' and sid in (0x01, 0x19, 0x22, 0x31):
+            return out + [(0.5, frame(1, src, TESTER, body))]  # later than every quiet time after the echo
+        if s == 'slow-pending' and sid in (0x01, 0x19, 0x22, 0x31):
+            return out + [(0, frame(1, src, TESTER, bytes((0x7F, sid, 0x78)))), (0.5, frame(1, src, TESTER, body))]
         if s == 'no-answer' and block == 0x3002:
             return out  # neither the block nor a refusal
         if s == 'stale' and sid in (0x22, 0x2E, 0x10):

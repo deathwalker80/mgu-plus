@@ -207,7 +207,7 @@ def main():
                     if sc in TIMED else None)
         record(name, sc, a, b, diffs, st)
 
-    for sc in ('clean', 'busy-readback', 'refuse-activation', 'pending', 'alive'):
+    for sc in ('clean', 'busy-readback', 'refuse-activation', 'pending', 'alive', 'slow', 'slow-pending'):
         if only and 'enroll' not in only:
             break
         a, b, diffs, st = run_pair('enroll', sc, lambda p: py_enroll(p, 2), lambda p: cs_run(dll, ['enroll', ASSETS, str(p), '2']))
