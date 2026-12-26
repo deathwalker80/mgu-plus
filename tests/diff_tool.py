@@ -132,6 +132,9 @@ def main():
     scenarios = {'status audio-faults': 'audio-faults', 'check audio-faults': 'audio-faults', 'status slow': 'slow',
                  'check slow': 'slow', 'close slow': 'slow-pending'}
     runs += [(name, [name.split()[0], '--vin', VIN_TEXT] + COMMON) for name in scenarios]
+    scenarios.update({'fix-key refused': 'refuse-activation', 'enable refused': 'refuse-activation'})
+    runs += [('fix-key refused', ['fix-key', '--vin', VIN_TEXT, '--restart-wait', '1', '--arch', 'id7'] + COMMON),
+             ('enable refused', ['enable', '--no-unique-key', '--vin', VIN_TEXT] + COMMON)]
     bad = 0
     for name, argv in runs:
         if only and name not in only:

@@ -413,7 +413,7 @@ namespace MguPlus.Core
         private void LogBootloader()
         {
             SvkRecord? btld = _svk?.Find("BTLD", Diag.BtldMgu);
-            if (btld != null && Diag.RefusedBootloader(btld.TripText))
+            if (btld != null && Diag.RefusedBootloader(btld.TripText, string.Join(", ", _svk!.AllNamed("HWEL").Select(r => r.ToString()))))
             {
                 L("WARNING: bootloader " + btld.TripText + ": other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.");
             }
@@ -1240,7 +1240,12 @@ namespace MguPlus.Core
         {
             L("FAILED: the unit REJECTED debug-mode activation (A0 FD status != 0x00), so port 22 never opens and SSH is NOT usable. The certificate was accepted - this is not a key or certificate problem; the unit declined to enable debug mode. The key written to "
                 + identity + " will work only once A0 FD returns 0x00.");
-            L("Reports on idrive7-8-ssh-root #97 point at the bootloader: on the same MGU hardware BTLD 030.010.012 returned 0x00 while 030.016.006 returned 0x01 (036.010.043 and 014.009.005 refused too). Updating the I-Step does not fix this. The only route reported is an E-Sys flash of HU_MGU to a software level whose bootloader accepts (around 030.010.x), usually a downgrade, with its own risk. This pattern is not proven yet.");
+            if (_args.Action == "fix-key")
+            {
+                L("Fix key was used: it takes the place of the certificate the unit needs to accept the debug mode, so the refusal is expected when SSH was never open on this unit. Run \"Flash + Open SSH\" instead: on two cars with the same refusal it worked at the first attempt (idrive7-8-ssh-root #14). It clears the coding again; restore it afterwards.");
+                return ExitError;
+            }
+            L("The cause is not known. Reports on idrive7-8-ssh-root #97 and #105 point at the bootloader: 030.016.006, 036.010.043 and 014.009.005 refused, 030.010.012 returned 0x00 on the same hardware; but 030.016.006 also returned 0x00 on hardware 0000786B and 00005F31 (#14, #6), so the bootloader alone does not decide. Updating the I-Step does not fix this. Flashing HU_MGU to another software level with E-Sys is untested and has its own risk.");
             return ExitError;
         }
 

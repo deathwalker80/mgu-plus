@@ -128,6 +128,9 @@ class HsfzTests(unittest.TestCase):
             self.assertTrue(diag.refused_bootloader(version))
         for version in ('030.010.012', None):
             self.assertFalse(diag.refused_bootloader(version))
+        self.assertTrue(diag.refused_bootloader('030.016.006', 'HWEL 0000786E_001.003.002'))
+        self.assertFalse(diag.refused_bootloader('030.016.006', 'HWEL 0000786B_001.003.001'))
+        self.assertTrue(diag.refused_bootloader('036.010.043', 'HWEL 0000786B_001.003.001'))
 
 
 if __name__ == '__main__':

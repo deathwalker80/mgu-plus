@@ -73,7 +73,11 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution not changed: $_" }
+          function Set-Screen($width, $height) {
+            try { Set-DisplayResolution -Width $width -Height $height -Force } catch { Write-Host "resolution not changed: $_" }
+            Start-Sleep -Seconds 2
+          }
+          Set-Screen 1920 1080
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
           New-Item -ItemType Directory -Force shots | Out-Null
           function Shot($name) {
@@ -108,19 +112,22 @@ jobs:
           }
           $data = Join-Path $env:LOCALAPPDATA "MGU-Plus\data"
           New-Item -ItemType Directory -Force $data | Out-Null
-          foreach ($lang in @("it", "en")) {
+          # full HD in both languages, then the two sizes of a 15.6" laptop (1366x768, 1920x1080 at 150% = 1280x720)
+          foreach ($case in @(@("it", 1920, 1080, ""), @("en", 1920, 1080, ""), @("it", 1366, 768, "-1366x768"), @("it", 1280, 720, "-1280x720"))) {
+            $lang = $case[0]
+            Set-Screen $case[1] $case[2]
             Set-Content -Path (Join-Path $data "settings.json") -Value ('{ "Language": "' + $lang + '" }')
             $p = Start-Process out/MGU-Plus.exe -PassThru
             $w = Find-Window "MGU Plus" 60
             if ($w -eq $null) { throw "window not shown" }
             Start-Sleep -Seconds 12
-            Shot "1-connection-$lang"
+            Shot "1-connection-$lang$($case[3])"
             $pages = if ($lang -eq "it") { @("Accesso SSH", "Codifica", "App Store") } else { @("SSH access", "Coding", "App Store") }
             $n = 2
             foreach ($page in $pages) {
               Click $w $page
               Start-Sleep -Seconds 2
-              Shot "$n-page-$lang"
+              Shot "$n-page-$lang$($case[3])"
               $n++
             }
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }

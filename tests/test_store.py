@@ -212,7 +212,8 @@ class VersionCheckTests(unittest.TestCase):
             cmd = store.STATUS_CMD.replace(store.DEPLOY, tool)
             run = lambda: __import__('subprocess').run(['sh', '-c', cmd], capture_output=True, text=True).stdout
             self.assertEqual(run(), 'absent\n')
-            for helps, args, notes in (('status --read-only [--json]', 'status --read-only --json', 0),
+            for helps, args, notes in (('status --read-only --json --no-journal', 'status --read-only --no-journal --json', 0),
+                                       ('status --read-only [--json]', 'status --read-only --json', 0),
                                        ('status [--json]', 'status --json', 1)):
                 Path(tool).write_text('if [ "$1" = help ]; then echo "%s"; exit; fi\necho "$@" > %s/args\n'
                                       'echo noise\necho \'{"version":"0.8.9"}\'\n' % (helps, d))

@@ -52,9 +52,11 @@ HOTSPOT_IP = '172.16.222.97'
 # (deploy tool 0.8.10 and later) changes nothing. With an older deploy tool a
 # line "plain" comes before the answer, as mgu-install's own status tells them apart.
 DEPLOY = '/var/opt/mgu-deploy/mgu-deploy.sh'
-STATUS_CMD = ('if [ ! -e %s ]; then echo absent; '
-              'elif sh %s help 2>/dev/null | grep -q -e --read-only; then sh %s status --read-only --json 2>/dev/null | tail -n 1; '
-              'else echo plain; sh %s status --json 2>/dev/null | tail -n 1; fi' % (DEPLOY, DEPLOY, DEPLOY, DEPLOY))
+# --no-journal (0.8.53 and later) leaves out the units' journals, which take most of the time and are not used here.
+STATUS_CMD = ('if [ ! -e %s ]; then echo absent; else h=$(sh %s help 2>/dev/null); o=; '
+              'case "$h" in *--read-only*) o=--read-only;; *) echo plain;; esac; '
+              'case "$h" in *--no-journal*) o="$o --no-journal";; esac; '
+              'sh %s status $o --json 2>/dev/null | tail -n 1; fi' % (DEPLOY, DEPLOY, DEPLOY))
 
 # Row states of compare().
 ROW_CURRENT = 'current'

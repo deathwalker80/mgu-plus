@@ -132,8 +132,8 @@ namespace MguPlus.Core
         public const string Id7Btld = "00003F36";
         public const string Mgu18HwelPrefix = "00005F3";
         /// <summary>Other iDrive 7 MGU hardware seen on real cars with BTLD 00003F36 and the 030 software train: 0000786A (G30 LCI,
-        /// idrive7-8-ssh-root #70 and #71), 0000786C (G05 X5 45e, #86) and 0000786E (G08 X3 2023, #105). Recognised as ID7 only together with software 030.</summary>
-        public static readonly string[] Id7Hwel030 = { "0000786A", "0000786C", "0000786E" };
+        /// idrive7-8-ssh-root #70 and #71), 0000786C (G05 X5 45e, #86), 0000786E (G08 X3 2023, #105), 0000786B (G01 X3) and 00009537 (F98 2024, both #14). Recognised as ID7 only together with software 030.</summary>
+        public static readonly string[] Id7Hwel030 = { "0000786A", "0000786B", "0000786C", "0000786E", "00009537" };
 
         public const byte Dme = 0x12;
         public static readonly byte[] RequestBatteryObd = { 0x01, 0x42 };
@@ -146,10 +146,20 @@ namespace MguPlus.Core
         /// idrive7-8-ssh-root #97, #105, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.</summary>
         public static readonly string[] A0FdRefusedBtld = { "014.009.005", "030.016.006", "036.010.043" };
 
-        /// <summary>True for a bootloader version of the MGU ("030.016.006") already seen refusing the debug mode.</summary>
-        public static bool RefusedBootloader(string? software)
+        /// <summary>The same bootloader accepted on this hardware (A0 FD = 00 after a plain flash): #14 (two cars) and #6.</summary>
+        public static readonly (string Hwel, string Btld)[] A0FdAccepted = { ("0000786B", "030.016.006"), ("00005F31", "030.016.006") };
+
+        /// <summary>
+        /// True for a bootloader version of the MGU ("030.016.006") already seen refusing the debug mode, unless this hardware
+        /// (text with its HWEL) was seen accepting it.
+        /// </summary>
+        public static bool RefusedBootloader(string? software, string? hardware = null)
         {
-            return software != null && A0FdRefusedBtld.Contains(software);
+            if (software == null || !A0FdRefusedBtld.Contains(software))
+            {
+                return false;
+            }
+            return !A0FdAccepted.Any(a => (hardware ?? "").Contains(a.Hwel) && a.Btld == software);
         }
 
         public static Variant DetectVariant(Svk svk)

@@ -10,7 +10,7 @@
     "repo": "robertnisipeanu/mgu-store",
     "branch": "main",
     "installer_path": "deploy/mgu-install.js",
-    "installer_commit": "0c95f365255be3ebd8cd833bf2e8cf241c4af722",
-    "installer_sha256sums": "3e1f736fc459ede325197f95dac580e3718d1dc874ecb04cefe676335ee4d85a"
+    "installer_commit": "5f791acc8717a6e72a9373c8ce0d37c603347e5b",
+    "installer_sha256sums": "f86adf84b4284ef4015364fcfbcc5f322ea218837e8da97022a8a02f817eda24"
   }
 }

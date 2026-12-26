@@ -36,7 +36,8 @@ namespace MguPlus
                 return 0;
             }
             SelfUpdate.Cleanup();
-            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            // the window is laid out in 96 dpi pixels: Windows scales it as a whole at 125%, 150%...
+            Application.SetHighDpiMode(HighDpiMode.DpiUnawareGdiScaled);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

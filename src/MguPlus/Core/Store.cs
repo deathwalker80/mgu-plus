@@ -74,9 +74,10 @@ namespace MguPlus.Core
         public const string Deploy = "/var/opt/mgu-deploy/mgu-deploy.sh";
         /// <summary>Run as root, a plain status also repairs things on the unit; --read-only (deploy tool 0.8.10 and later) changes
         /// nothing. With an older deploy tool a line "plain" comes before the answer.</summary>
-        public static readonly string StatusCmd = "if [ ! -e " + Deploy + " ]; then echo absent; "
-            + "elif sh " + Deploy + " help 2>/dev/null | grep -q -e --read-only; then sh " + Deploy + " status --read-only --json 2>/dev/null | tail -n 1; "
-            + "else echo plain; sh " + Deploy + " status --json 2>/dev/null | tail -n 1; fi";
+        public static readonly string StatusCmd = "if [ ! -e " + Deploy + " ]; then echo absent; else h=$(sh " + Deploy + " help 2>/dev/null); o=; "
+            + "case \"$h\" in *--read-only*) o=--read-only;; *) echo plain;; esac; "
+            + "case \"$h\" in *--no-journal*) o=\"$o --no-journal\";; esac; "
+            + "sh " + Deploy + " status $o --json 2>/dev/null | tail -n 1; fi";
 
         public const string RowCurrent = "current";
         public const string RowUpdate = "update";

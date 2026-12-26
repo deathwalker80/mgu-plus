@@ -1,11 +1,19 @@
 <!-- prerelease -->
-## MGU Plus 2.3.2 (beta, da provare in auto)
+## MGU Plus 2.3.3 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.3.3
+- "Correggi chiave" usato come primo flash fa rifiutare SSH alla MGU e cancella la codifica per niente (idrive7-8-ssh-root #14): ora la finestra lo dice prima, e se succede il registro indica di fare "Flash + Apri SSH" invece di parlare del bootloader.
+- Avviso sul bootloader più preciso: con 030.016.006 non esce sull'hardware 0000786B e 00005F31, dove il flash ha aperto SSH (#14, #6). Il testo dopo un rifiuto non indica più il downgrade con E-Sys come strada: non è provato.
+- Riconosciuti da soli gli hardware 0000786B (X3 G01) e 00009537 (X3 M F98) con software 030.
+- La finestra sta negli schermi dei portatili da 15.6 pollici (1366x768, e 1920x1080 con scala 150%) e il registro resta visibile. Con le scale 125% e 150% Windows ingrandisce la finestra intera, in proporzione.
+- Il controllo delle versioni dello Store non chiede più i registri dei servizi, che non servono: è più veloce con il deploy tool 0.8.53 o successivo.
+- Allineato all'installer di mgu-store del 26/12.
 
 ### Novità della 2.3.2
 - MGU lente a rispondere: lettura della vettura (versioni, IP, batteria, errori), chiusura SSH e attivazione SSH aspettano la risposta vera. Prima, se la MGU diceva "attendi" (7F xx 78) o taceva per qualche decimo di secondo, il programma lo prendeva per un rifiuto o per una mancata risposta e poteva fermarsi. La sequenza del flash non cambia.

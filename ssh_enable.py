@@ -193,7 +193,7 @@ class Tool:
     def _log_bootloader(self):
         """Before a flash: some bootloaders have refused the debug mode after it."""
         btld = self.svk.find('BTLD', diag.BTLD_MGU) if self.svk is not None else None
-        if btld is not None and diag.refused_bootloader(btld.trip_text()):
+        if btld is not None and diag.refused_bootloader(btld.trip_text(), ', '.join(str(r) for r in self.svk.all_named('HWEL'))):
             log('WARNING: bootloader %s: other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.' % btld.trip_text())
 
     def _log_battery(self):
@@ -848,7 +848,10 @@ class Tool:
             'port 22 never opens and SSH is NOT usable. The certificate was accepted - this '
             'is not a key or certificate problem; the unit declined to enable debug mode. '
             'The key written to %s will work only once A0 FD returns 0x00.' % identity)
-        log('Reports on idrive7-8-ssh-root #97 point at the bootloader: on the same MGU hardware BTLD 030.010.012 returned 0x00 while 030.016.006 returned 0x01 (036.010.043 and 014.009.005 refused too). Updating the I-Step does not fix this. The only route reported is an E-Sys flash of HU_MGU to a software level whose bootloader accepts (around 030.010.x), usually a downgrade, with its own risk. This pattern is not proven yet.')
+        if self.args.action == 'fix-key':
+            log('Fix key was used: it takes the place of the certificate the unit needs to accept the debug mode, so the refusal is expected when SSH was never open on this unit. Run "Flash + Open SSH" instead: on two cars with the same refusal it worked at the first attempt (idrive7-8-ssh-root #14). It clears the coding again; restore it afterwards.')
+            return EXIT_ERROR
+        log('The cause is not known. Reports on idrive7-8-ssh-root #97 and #105 point at the bootloader: 030.016.006, 036.010.043 and 014.009.005 refused, 030.010.012 returned 0x00 on the same hardware; but 030.016.006 also returned 0x00 on hardware 0000786B and 00005F31 (#14, #6), so the bootloader alone does not decide. Updating the I-Step does not fix this. Flashing HU_MGU to another software level with E-Sys is untested and has its own risk.')
         return EXIT_ERROR
 
     def _key_unreadable_finish(self, identity):

@@ -76,6 +76,7 @@ namespace MguPlus.UI
         private Label _storeLine = null!;
         private ListView _tree = null!;
         private bool _filling;
+        private readonly bool _compact;
 
         public MainForm()
         {
@@ -90,8 +91,11 @@ namespace MguPlus.UI
             BackColor = Theme.Back;
             ForeColor = Theme.Text;
             Font = Theme.Body;
-            MinimumSize = new Size(1100, 760);
-            Size = new Size(1280, Math.Min(900, Math.Max(760, Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea.Height - 80 : 900)));
+            // never larger than the screen: on a 15.6" laptop (1366x768, or 1920x1080 at 150%) the log stays in view
+            Size screen = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea.Size : new Size(1920, 1040);
+            _compact = screen.Height < 840;
+            MinimumSize = new Size(Math.Min(1100, screen.Width), Math.Min(_compact ? 640 : 760, screen.Height));
+            Size = new Size(Math.Min(1280, screen.Width), _compact ? screen.Height : Math.Min(900, screen.Height - 80));
             StartPosition = FormStartPosition.CenterScreen;
             Theme.DarkTitleBar(this);
             try
@@ -154,6 +158,8 @@ namespace MguPlus.UI
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 200));
+            // short window: the page keeps the height it needs, the log gives up the rest down to 120
+            root.Resize += (s, e) => root.RowStyles[4].Height = Math.Clamp(root.Height - 113 - 310, 120, 200);
 
             // header: logo, name, version, author, subtitle, buttons on the right
             var header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel, Margin = new Padding(0) };
@@ -409,18 +415,33 @@ namespace MguPlus.UI
             _variantBox.Anchor = AnchorStyles.Left;
             _carSerial = Value();
             _carHardware = Value();
-            form.Controls.Add(FormLabel("Gateway"), 0, 0);
-            form.Controls.Add(Entry(_tbGateway), 1, 0);
-            form.Controls.Add(FormLabel("VIN"), 0, 1);
-            form.Controls.Add(Entry(_tbVin), 1, 1);
-            form.Controls.Add(FormLabel(L.T("IP MGU", "MGU IP")), 0, 2);
-            form.Controls.Add(Entry(_tbMguIp), 1, 2);
-            form.Controls.Add(FormLabel(L.T("Tipo MGU", "MGU type")), 0, 3);
-            form.Controls.Add(_variantBox, 1, 3);
-            form.Controls.Add(FormLabel(L.T("Seriale MGU", "MGU serial")), 0, 4);
-            form.Controls.Add(_carSerial, 1, 4);
-            form.Controls.Add(FormLabel(L.T("Hardware MGU", "MGU hardware")), 0, 5);
-            form.Controls.Add(_carHardware, 1, 5);
+            Control[] fields =
+            {
+                FormLabel("Gateway"), Entry(_tbGateway),
+                FormLabel("VIN"), Entry(_tbVin),
+                FormLabel(L.T("IP MGU", "MGU IP")), Entry(_tbMguIp),
+                FormLabel(L.T("Tipo MGU", "MGU type")), _variantBox,
+                FormLabel(L.T("Seriale MGU", "MGU serial")), _carSerial,
+                FormLabel(L.T("Hardware MGU", "MGU hardware")), _carHardware,
+            };
+            if (_compact)
+            {
+                // short screen: the last three fields beside the first three
+                form.ColumnCount = 4;
+                form.ColumnStyles.Clear();
+                form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+                form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            }
+            for (int i = 0; i < fields.Length; i += 2)
+            {
+                int n = i / 2;
+                int column = _compact && n >= 3 ? 2 : 0;
+                int row = _compact ? n % 3 : n;
+                form.Controls.Add(fields[i], column, row);
+                form.Controls.Add(fields[i + 1], column + 1, row);
+            }
             var body = new Panel { BackColor = Theme.Panel };
             body.Controls.Add(form);
             return Page(L.T("Collegamento", "Connection"),
@@ -1191,7 +1212,7 @@ namespace MguPlus.UI
         private bool BootloaderOkToProceed()
         {
             string? sw = _state?.Car?.Variant?.Software;
-            if (!Diag.RefusedBootloader(sw))
+            if (!Diag.RefusedBootloader(sw, _state?.Car?.Hardware))
             {
                 return true;
             }
@@ -1341,12 +1362,16 @@ namespace MguPlus.UI
             if (!Ask(L.T("Correggere la chiave SSH rifiutata?", "Fix the refused SSH key?"),
                 L.T("Per le unità in cui flash e registrazione riescono e la porta 22 si apre, ma l'accesso root "
                     + "viene rifiutato perché la loro chiave originale è diversa.\n\n"
+                    + "Da usare SOLO se dopo \"Flash + Apri SSH\" la porta 22 si è aperta. Come primo flash la MGU "
+                    + "rifiuta SSH e la codifica si cancella per niente.\n\n"
                     + "Rifà il flash dell'immagine di debug con la nostra chiave nell'unica regione non firmata. "
                     + "Nel caso peggiore la chiave non resta, nessun blocco. La head unit si riavvia e, come ogni "
                     + "flash, la codifica CAFD si cancella: ripristinala dal backup.\n\n"
                     + "Sull'unità verrà scritto il VIN " + vin + ".\n\nContinuare?",
                     "For units where flash and enrollment succeed and port 22 opens, but root login is refused "
                     + "because their original key is different.\n\n"
+                    + "Use it ONLY if port 22 opened after \"Flash + Open SSH\". As the first flash the MGU refuses "
+                    + "SSH and the coding is erased for nothing.\n\n"
                     + "It flashes the debug image again with our key in the only unsigned region. "
                     + "In the worst case the key does not stay, no brick. The head unit restarts and, like every "
                     + "flash, the CAFD coding is erased: restore it from the backup.\n\n"

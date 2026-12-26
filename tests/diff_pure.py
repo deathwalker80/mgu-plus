@@ -64,6 +64,8 @@ def cases():
         # ID7 hardware 786A / 786C with software 030 (recognised), and 786C with software 036 (not ID7)
         svk_payload([(1, 0x786A, 1, 1, 4), (6, 0x3F36, 30, 16, 6), (8, 0x1234, 30, 16, 2)]),
         svk_payload([(1, 0x786C, 1, 1, 4), (6, 0x3F36, 30, 16, 6), (8, 0x1234, 30, 16, 2)]),
+        svk_payload([(1, 0x786B, 1, 3, 1), (6, 0x3F36, 30, 16, 6)]),
+        svk_payload([(1, 0x9537, 1, 3, 2), (6, 0x3F36, 30, 16, 6)]),
         svk_payload([(1, 0x786E, 1, 3, 2), (6, 0x3F36, 30, 16, 6), (8, 0x5CC5, 30, 16, 2)]),
         svk_payload([(1, 0x786C, 1, 1, 4), (6, 0x3F36, 36, 3, 1)]),
         # NBT EVO
