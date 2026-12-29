@@ -84,15 +84,15 @@ so you can put it back afterwards. This happened on a real car during
 development, and restoring from a backup fixed it.
 
 1. **Before flashing** - read and save the head unit's coding with a coding
-   tool. [BimmerCode](https://bimmercode.app/) worked here: connect, select the
-   head unit (HU / MGU), and export/save its coding (BimmerCode keeps a backup
-   of each module it writes; some tools also let you "read FA/coding" and save
-   it). BMW dealer tools (ISTA/E-Sys) can also save a full backup.
+   tool. Use **Back up coding** in MGU Plus (it also writes the `.ncd` file for
+   E-Sys), or **E-Sys** itself. Do not rely on BimmerCode alone: on some cars its
+   restore is only partial and does not say so.
 2. **Flash + enable SSH once** with this tool and grab the SSH key it saves for
    you. This is the one and only run - it also makes SSH permanent.
 3. **After flashing** - if any functions misbehave or coding looks reset,
-   restore the saved coding for the head unit with the same tool. In BimmerCode
-   this is its restore/undo of the module you backed up.
+   restore the saved coding for the head unit with MGU Plus (experimental) or
+   with E-Sys. Only a backup taken **before** the first flash is any use: after
+   it the unit has no coding to save.
 
 > **If settings are still reset after the BimmerCode restore - recode the MGU
 > with E-Sys.** BimmerCode's restore does not always put back the full coding on
@@ -452,13 +452,14 @@ the unit - treat them like passwords.
   type (BTLD `00003F36`), not on a particular I-Step, so a newer or older
   software level does not put your car out of scope.
 - **Should I update the I-Step first?** **No, not for this tool.** Some units
-  complete the flash but refuse the debug mode (`A0 FD` = 01), and the reports
-  point at the bootloader: on the same hardware `BTLD 030.010.012` accepted and
-  the newer `030.016.006` refused. An update can bring in a bootloader that
-  refuses, and the author of the upstream tool withdrew the advice to update
-  ([#62](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/62),
-  [#97](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/97)).
-  The cause is not proven: on some units with `030.016.006` port 22 opened.
+  complete the flash but refuse the debug mode (`A0 FD` = 01), and nothing
+  shows that an update helps: in
+  [#79](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/79)
+  the activation was still refused after it (without a new debug flash).
+  The bootloader version is not the reason: one car refused and then accepted
+  with the same `030.016.006`, after a complete new flash
+  ([#105](https://github.com/cauliflowermossgrape/idrive7-8-ssh-root/issues/105)).
+  The cause is not known.
 - **What is not supported?** NBT/EVO head units (iDrive 6 and older). The tool
   refuses them up front rather than writing anything.
 

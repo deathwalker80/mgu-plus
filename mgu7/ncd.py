@@ -20,6 +20,11 @@ def _record(rtype, addr, data):
     return 'S%d%s%02X' % (rtype, body.hex().upper(), 0xFF - (sum(body) & 0xFF))
 
 
+def no_coding(text):
+    """True for the CAFD text of a unit without coding ('none', or FFFFFFFF after a flash)."""
+    return text is not None and (text == 'none' or 'FFFFFFFF' in text.upper())
+
+
 def parse_cafd(text):
     """'CAFD 00003E52_008.010.101' -> ('00003E52', (8, 10, 101)), or None when absent or empty."""
     m = re.search(r'CAFD[ _]([0-9A-Fa-f]{8})_(\d{1,3})[._](\d{1,3})[._](\d{1,3})', text or '')

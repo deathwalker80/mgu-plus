@@ -22,6 +22,12 @@ namespace MguPlus.Core
 
         private static readonly Regex CafdPattern = new Regex(@"CAFD[ _]([0-9A-Fa-f]{8})_(\d{1,3})[._](\d{1,3})[._](\d{1,3})", RegexOptions.CultureInvariant);
 
+        /// <summary>True for the CAFD text of a unit without coding ("none", or FFFFFFFF after a flash).</summary>
+        public static bool NoCoding(string? text)
+        {
+            return text != null && (text == "none" || text.Contains("FFFFFFFF", StringComparison.OrdinalIgnoreCase));
+        }
+
         private static string Record(int type, byte[] addr, byte[] data)
         {
             byte[] body = new[] { (byte)(addr.Length + data.Length + 1) }.Concat(addr).Concat(data).ToArray();

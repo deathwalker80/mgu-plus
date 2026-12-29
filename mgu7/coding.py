@@ -81,7 +81,7 @@ def _nrc(nrc):
 
 def find_backups(root, vin=None):
     """I backup in *root* (data/preflight), dal più recente: dict con folder, vin,
-    taken, cafd, blocks, verified. Con *vin* solo quelli di quell'auto."""
+    taken, cafd, blocks, verified (False anche per un backup fatto a codifica già cancellata). Con *vin* solo quelli di quell'auto."""
     found = []
     if not os.path.isdir(root):
         return found
@@ -97,7 +97,7 @@ def find_backups(root, vin=None):
             continue
         found.append({'folder': folder, 'vin': data.get('vin'), 'taken': data.get('taken') or '',
                       'cafd': data.get('cafd'), 'blocks': len(data.get('coding') or {}),
-                      'verified': bool(data.get('verified'))})
+                      'verified': bool(data.get('verified')) and not ncd_mod.no_coding(data.get('cafd'))})
     found.sort(key=lambda b: b['taken'], reverse=True)
     return found
 
@@ -169,6 +169,9 @@ def check_backup(backup, vin, svk_now, serial_now=None):
     non bloccanti (i moduli software cambiati: il flash di debug ne riscrive uno)."""
     if not backup.get('verified'):
         raise CodingError('il backup non è verificato (le due letture non coincidevano): non lo riscrivo')
+    if ncd_mod.no_coding(backup.get('cafd')):
+        raise CodingError('il backup è stato fatto con la codifica già cancellata (%s): non lo riscrivo. Serve quello '
+                          'fatto prima del flash' % backup.get('cafd'))
     if not vin or (backup.get('vin') or '').upper() != vin.upper():
         raise CodingError('il backup è del VIN %s, l\'auto collegata è %s' % (backup.get('vin'), vin or '?'))
     before = backup.get('svk') or []

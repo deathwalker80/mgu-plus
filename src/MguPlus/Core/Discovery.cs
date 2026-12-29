@@ -48,6 +48,10 @@ namespace MguPlus.Core
                         {
                             continue;
                         }
+                        if (IPAddress.IsLoopback(ua.Address))
+                        {
+                            continue;
+                        }
                         byte[] ip = ua.Address.GetAddressBytes();
                         uint addr = ((uint)ip[0] << 24) | ((uint)ip[1] << 16) | ((uint)ip[2] << 8) | ip[3];
                         uint mask = prefix == 0 ? 0u : 0xFFFFFFFFu << (32 - prefix);

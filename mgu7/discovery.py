@@ -95,9 +95,9 @@ def windows_broadcast_addresses():
                 if sa:
                     raw = ctypes.string_at(sa, ua.contents.Address.iSockaddrLength)
                     if len(raw) >= 8 and struct.unpack_from('<H', raw)[0] == AF_INET:
-                        ip = struct.unpack_from('<I', raw, 4)[0]
+                        ip = struct.unpack_from('>I', raw, 4)[0]
                         prefix = ua.contents.OnLinkPrefixLength
-                        if 0 <= prefix <= 32:
+                        if 0 <= prefix <= 32 and ip >> 24 != 127:
                             mask = 4294967295 << 32 - prefix & 4294967295 if prefix else 0
                             bcast = ip | ~mask & 4294967295
                             text = '.'.join((str(bcast >> s & 255) for s in (24, 16, 8, 0)))

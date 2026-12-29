@@ -123,14 +123,14 @@ class HsfzTests(unittest.TestCase):
         svk = diag.parse_svk(fake_mgu.svk_payload([(1, 0x786E, 1, 3, 2), (6, 0x3F36, 30, 16, 6)]))
         self.assertEqual(diag.detect_variant(svk)['code'], 'id7')
 
-    def test_bootloaders_that_refused(self):
-        for version in ('014.009.005', '030.016.006', '036.010.043'):
-            self.assertTrue(diag.refused_bootloader(version))
-        for version in ('030.010.012', None):
-            self.assertFalse(diag.refused_bootloader(version))
-        self.assertTrue(diag.refused_bootloader('030.016.006', 'HWEL 0000786E_001.003.002'))
-        self.assertFalse(diag.refused_bootloader('030.016.006', 'HWEL 0000786B_001.003.001'))
-        self.assertTrue(diag.refused_bootloader('036.010.043', 'HWEL 0000786B_001.003.001'))
+    def test_a_backup_without_coding_is_not_verified(self):
+        client = self.open(fake_mgu.FakeMgu('no-coding'))
+        log = []
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preflight.backup(client, diag.read_svk(client), tmp, vin='WMWXR510X0TZ12345', log=log.append)
+        self.assertTrue(result['coding'])
+        self.assertFalse(result['verified'])
+        self.assertTrue(any('no coding now' in line for line in log))
 
 
 if __name__ == '__main__':

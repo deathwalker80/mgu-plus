@@ -235,7 +235,7 @@ def main():
         record('coding restore (other BTLD)', sc, a, b, diffs, st)
 
     for sc, vin in (('clean', VIN_TEXT), ('clean', ''), ('slow-block', VIN_TEXT), ('no-answer', VIN_TEXT), ('stale', VIN_TEXT),
-                    ('alive', VIN_TEXT)):
+                    ('alive', VIN_TEXT), ('no-coding', VIN_TEXT)):
         if only and 'backup' not in only:
             break
         root_py = os.path.join(tmp, 'bk-py-%s-%s' % (sc, vin or 'novin'))

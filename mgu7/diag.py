@@ -72,23 +72,6 @@ MGU18_HWEL_PREFIX = '00005F3'
 ID7_HWEL_030 = ('0000786A', '0000786B', '0000786C', '0000786E', '00009537')  # hardware MGU18 (iDrive 7): visto 00005F31, 00005F32
 
 
-# Bootloaders seen refusing the debug mode (A0 FD = 01) after a complete flash, so with the coding already
-# erased: idrive7-8-ssh-root #97, #105, #79 and #62. Not a rule: on some units with 030.016.006 port 22 opened.
-A0FD_REFUSED_BTLD = ('014.009.005', '030.016.006', '036.010.043')
-
-
-# The same bootloader accepted on this hardware (A0 FD = 00 after a plain flash): #14 (two cars) and #6.
-A0FD_ACCEPTED = (('0000786B', '030.016.006'), ('00005F31', '030.016.006'))
-
-
-def refused_bootloader(software, hardware=None):
-    """True for a bootloader version of the MGU ('030.016.006') already seen refusing the debug mode, unless this
-    hardware (text with its HWEL) was seen accepting it."""
-    if software not in A0FD_REFUSED_BTLD:
-        return False
-    return not any(hwel in (hardware or '') and software == btld for hwel, btld in A0FD_ACCEPTED)
-
-
 def detect_variant(svk):
     """Riconosce la variante della head unit dai soli dati letti (SVK), senza
     sceglierla a mano. Ritorna un dict:

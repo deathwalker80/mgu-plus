@@ -125,6 +125,17 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(coding.short_vin({'coding': {'37FE': 'ffffffffffffff'}}, VIN), b'CN12345')
             self.assertEqual(coding.short_vin({'coding': {}}, VIN), b'CN12345')
 
+    def test_a_backup_made_after_the_flash_is_never_used(self):
+        empty = SVK[:-1] + ['CAFD FFFFFFFF_255.255.255']
+        with tempfile.TemporaryDirectory() as d:
+            good = write_backup(d)
+            blank = write_backup(d, coding_blocks={'3000': 'ffff'}, records=empty, taken='2026-12-28 11:00:00')
+            usable = [b for b in coding.find_backups(d, VIN) if b['verified']]
+            self.assertEqual([b['folder'] for b in usable], [good])
+            with self.assertRaisesRegex(coding.CodingError, 'cancellata'):
+                coding.check_backup(coding.load_backup(blank), VIN, svk(empty))
+            coding.check_backup(coding.load_backup(good), VIN, svk(empty))
+
     def test_tampered_backup_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             folder = write_backup(d)

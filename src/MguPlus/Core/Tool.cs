@@ -409,16 +409,6 @@ namespace MguPlus.Core
             return state;
         }
 
-        /// <summary>Before a flash: some bootloaders have refused the debug mode after it.</summary>
-        private void LogBootloader()
-        {
-            SvkRecord? btld = _svk?.Find("BTLD", Diag.BtldMgu);
-            if (btld != null && Diag.RefusedBootloader(btld.TripText, string.Join(", ", _svk!.AllNamed("HWEL").Select(r => r.ToString()))))
-            {
-                L("WARNING: bootloader " + btld.TripText + ": other units with this version completed the flash but refused the debug mode, so SSH did not open and the coding had to be restored (idrive7-8-ssh-root #97 and #105). It is not certain: on some units it worked.");
-            }
-        }
-
         private void LogBattery()
         {
             if (_client == null)
@@ -1245,7 +1235,7 @@ namespace MguPlus.Core
                 L("Fix key was used: it takes the place of the certificate the unit needs to accept the debug mode, so the refusal is expected when SSH was never open on this unit. Run \"Flash + Open SSH\" instead: on two cars with the same refusal it worked at the first attempt (idrive7-8-ssh-root #14). It clears the coding again; restore it afterwards.");
                 return ExitError;
             }
-            L("The cause is not known. Reports on idrive7-8-ssh-root #97 and #105 point at the bootloader: 030.016.006, 036.010.043 and 014.009.005 refused, 030.010.012 returned 0x00 on the same hardware; but 030.016.006 also returned 0x00 on hardware 0000786B and 00005F31 (#14, #6), so the bootloader alone does not decide. Updating the I-Step does not fix this. Flashing HU_MGU to another software level with E-Sys is untested and has its own risk.");
+            L("The cause is not known. Run the whole \"Flash + Open SSH\" again, not only \"Open SSH\": on one car the unit refused, then accepted after a complete new flash with the same software and bootloader, while repeating only the activation had not helped (idrive7-8-ssh-root #105). It is one car, not a certainty, and the flash clears the coding again: use the backup taken before the first flash. Keep a charger connected.");
             return ExitError;
         }
 
@@ -1315,7 +1305,6 @@ namespace MguPlus.Core
             _vin = _args.Vin;
             Connect();
             LogBattery();
-            LogBootloader();
             if (!string.IsNullOrEmpty(_mguIp))
             {
                 Probe(_mguIp);

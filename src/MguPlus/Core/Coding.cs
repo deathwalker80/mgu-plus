@@ -102,7 +102,7 @@ namespace MguPlus.Core
                     Taken = Str(o, "taken") ?? "",
                     Cafd = Str(o, "cafd"),
                     Blocks = (o["coding"] as JsonObject)?.Count ?? 0,
-                    Verified = o["verified"] is JsonValue jv && jv.TryGetValue(out bool b) && b,
+                    Verified = o["verified"] is JsonValue jv && jv.TryGetValue(out bool b) && b && !Ncd.NoCoding(Str(o, "cafd")),
                 });
             }
             return found.OrderByDescending(b => b.Taken, StringComparer.Ordinal).ToList();
@@ -234,6 +234,10 @@ namespace MguPlus.Core
             if (!backup.Verified)
             {
                 throw new CodingError("il backup non è verificato (le due letture non coincidevano): non lo riscrivo");
+            }
+            if (Ncd.NoCoding(backup.Cafd))
+            {
+                throw new CodingError("il backup è stato fatto con la codifica già cancellata (" + backup.Cafd + "): non lo riscrivo. Serve quello fatto prima del flash");
             }
             if (string.IsNullOrEmpty(vin) || !string.Equals(backup.Vin ?? "", vin, StringComparison.OrdinalIgnoreCase))
             {

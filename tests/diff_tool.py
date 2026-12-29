@@ -130,7 +130,8 @@ def main():
         ]
     # the same actions against a unit that behaves differently (tests/fake_mgu.py)
     scenarios = {'status audio-faults': 'audio-faults', 'check audio-faults': 'audio-faults', 'status slow': 'slow',
-                 'check slow': 'slow', 'close slow': 'slow-pending'}
+                 'check slow': 'slow', 'close slow': 'slow-pending',
+                 'preflight no-coding': 'no-coding', 'coding-restore no-coding': 'no-coding'}
     runs += [(name, [name.split()[0], '--vin', VIN_TEXT] + COMMON) for name in scenarios]
     scenarios.update({'fix-key refused': 'refuse-activation', 'enable refused': 'refuse-activation'})
     runs += [('fix-key refused', ['fix-key', '--vin', VIN_TEXT, '--restart-wait', '1', '--arch', 'id7'] + COMMON),

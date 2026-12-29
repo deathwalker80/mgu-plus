@@ -3,14 +3,14 @@
   "root_tool": {
     "repo": "cauliflowermossgrape/idrive7-8-ssh-root",
     "branch": "main",
-    "release": "v1.4.0",
-    "commit": "b81ee6b768a77aab754900560a71657ad9724fcd"
+    "release": "v1.4.1",
+    "commit": "25ec75ac59e1ca07b81ee07f5030afb26c8bb887"
   },
   "mgu_store": {
     "repo": "robertnisipeanu/mgu-store",
     "branch": "main",
     "installer_path": "deploy/mgu-install.js",
-    "installer_commit": "5f791acc8717a6e72a9373c8ce0d37c603347e5b",
-    "installer_sha256sums": "f86adf84b4284ef4015364fcfbcc5f322ea218837e8da97022a8a02f817eda24"
+    "installer_commit": "c1c6d2297ab9e112abe51687f17ee6eacbf3ffdb",
+    "installer_sha256sums": "4819a229700699612188306e96da730ef0e1ca9eccfbece2c157a3656bc9f5d7"
   }
 }

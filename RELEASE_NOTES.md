@@ -1,11 +1,18 @@
 <!-- prerelease -->
-## MGU Plus 2.3.3 (beta, da provare in auto)
+## MGU Plus 2.3.4 (beta, da provare in auto)
 
 Root SSH e App Store (mgu-store) per le head unit BMW MGU iDrive 7, da un PC Windows. In italiano o in inglese, con la stessa grafica di NBT Companion.
 
 **Da scaricare:** `MGU-Plus.exe` qui sotto (un solo file, niente da scompattare). Avvialo con "Esegui come amministratore". La guida è in `LEGGIMI.txt` nel repository.
 
 SHA-256: `0000000000000000000000000000000000000000000000000000000000000000`
+
+### Novità della 2.3.4
+- Backup della codifica: un backup fatto dopo il flash, con la codifica già cancellata (CAFD FFFFFFFF), poteva risultare verificato e il ripristino lo sceglieva perché era il più recente. Ora non è mai verificato, il ripristino usa l'ultimo fatto con la codifica presente e il registro lo spiega. Vale anche per i backup già sul PC.
+- Tolto l'avviso sul bootloader prima del flash: era sbagliato. Una X3 del 2023 con lo 030.016.006 ha prima rifiutato SSH e poi l'ha accettato, con lo stesso software (idrive7-8-ssh-root #105).
+- Se la MGU rifiuta la modalità debug (`A0 FD` = 01) il registro dice di rifare "Flash + Apri SSH" completo: su quell'auto ha funzionato, ripetere solo "Apri SSH" no. È una sola auto e la causa non è nota.
+- README: per backup e ripristino MGU Plus o E-Sys, non BimmerCode.
+- Allineato a idrive7-8-ssh-root 1.4.1 e all'installer di mgu-store del 27/12.
 
 ### Novità della 2.3.3
 - "Correggi chiave" usato come primo flash fa rifiutare SSH alla MGU e cancella la codifica per niente (idrive7-8-ssh-root #14): ora la finestra lo dice prima, e se succede il registro indica di fare "Flash + Apri SSH" invece di parlare del bootloader.

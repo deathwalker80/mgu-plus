@@ -151,9 +151,13 @@ namespace MguPlus.Core
                     diff.Add(d.Key);
                 }
             }
-            bool verified = diff.Count == 0 && holes.Count == 0 && coding.Count > 0;
-            log("    " + (verified ? "identical: " + coding.Count + " blocks" : diff.Count > 0 ? "differences in " + string.Join(", ", diff)
+            bool verified = diff.Count == 0 && holes.Count == 0 && coding.Count > 0 && !Ncd.NoCoding(cafdText);
+            log("    " + (coding.Count > 0 && diff.Count == 0 && holes.Count == 0 ? "identical: " + coding.Count + " blocks" : diff.Count > 0 ? "differences in " + string.Join(", ", diff)
                 : holes.Count > 0 ? "no answer for " + string.Join(", ", holes) : "no coding read"));
+            if (Ncd.NoCoding(cafdText))
+            {
+                log("WARNING: the head unit has no coding now (CAFD FFFFFFFF, normal after a flash): this backup cannot be used for a restore. Use the one taken before the flash.");
+            }
 
             string safeVin = new string(v.Where(char.IsLetterOrDigit).ToArray());
             string folder = Path.Combine(outRoot, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + (safeVin.Length > 0 ? safeVin : "UNKNOWN"));

@@ -129,6 +129,8 @@ def cases():
         {'backup': good, 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': '99'},
         {'backup': good, 'vin': 'WMWXR510X0TZ99999', 'svk_now': svk_now.hex(), 'serial': None},
         {'backup': dict(good, verified=False), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},
+        {'backup': dict(good, cafd='CAFD FFFFFFFF_255.255.255'), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},
+        {'backup': dict(good, cafd='none'), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},
         {'backup': dict(good, coding={'2FFF': '01'}), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},
         {'backup': dict(good, coding={'3000': ''}), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},
         {'backup': dict(good, coding={}), 'vin': VIN, 'svk_now': svk_now.hex(), 'serial': None},

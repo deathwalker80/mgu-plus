@@ -106,8 +106,8 @@ def backup(client, svk, out_root, vin=None, log=print):
     """Read the MGU coding (twice, compared), identification and SVK, and write the backup.
 
     `client` is a connected EnetClient, `svk` the already-read Svk. Returns the backup dict;
-    its 'verified' is True only when every coding block read the same both times and none
-    was left without an answer.
+    its 'verified' is True only when every coding block read the same both times, none was
+    left without an answer and the unit has its coding (after a flash it has none).
     """
     vin = (vin or read_vin(client) or 'UNKNOWN').strip()
     taken = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
@@ -125,10 +125,12 @@ def backup(client, svk, out_root, vin=None, log=print):
 
     log('  verifying the coding (second read)...')
     diff = [d for d in coding if (_read_did(client, MGU, int(d, 16)) or b'').hex() != coding[d]]
-    data['verified'] = not diff and not holes and bool(coding)
-    log('    %s' % ('identical: %d blocks' % len(coding) if data['verified']
+    data['verified'] = not diff and not holes and bool(coding) and not ncd_mod.no_coding(data['cafd'])
+    log('    %s' % ('identical: %d blocks' % len(coding) if coding and not diff and not holes
                     else ('differences in ' + ', '.join(diff)) if diff
                     else ('no answer for ' + ', '.join(holes)) if holes else 'no coding read'))
+    if ncd_mod.no_coding(data['cafd']):
+        log('WARNING: the head unit has no coding now (CAFD FFFFFFFF, normal after a flash): this backup cannot be used for a restore. Use the one taken before the flash.')
 
     folder = os.path.join(out_root, '%s-%s' % (datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S'),
                                                ''.join(c for c in vin if c.isalnum()) or 'UNKNOWN'))

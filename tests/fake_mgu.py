@@ -129,6 +129,8 @@ class FakeMgu:
         if sid == 0x22:
             did = (p[1] << 8) | p[2]
             if did == 0xF101:
+                if self.scenario == 'no-coding' and not self.cafd_written:
+                    return src, svk_payload(SVK_ID7[:3] + [(5, 0xFFFFFFFF, 255, 255, 255)])
                 return src, svk_payload(SVK_ID7 if not self.cafd_written else SVK_ID7[:3] + [(5, 0x4D2, 1, 2, 3)])
             if did == 0xF190:
                 return src, bytes((0x62, p[1], p[2])) + VIN

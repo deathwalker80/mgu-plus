@@ -14,10 +14,10 @@
     <Company>DeathWalkeR</Company>
     <Authors>DeathWalkeR</Authors>
     <Copyright>Copyright (c) 2026 DeathWalkeR</Copyright>
-    <Version>2.3.3</Version>
-    <AssemblyVersion>2.3.3.0</AssemblyVersion>
-    <FileVersion>2.3.3.0</FileVersion>
-    <InformationalVersion>2.3.3</InformationalVersion>
+    <Version>2.3.4</Version>
+    <AssemblyVersion>2.3.4.0</AssemblyVersion>
+    <FileVersion>2.3.4.0</FileVersion>
+    <InformationalVersion>2.3.4</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationHighDpiMode>DpiUnawareGdiScaled</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\MguPlus.ico</ApplicationIcon>

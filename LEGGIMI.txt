@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.3.3
+﻿MGU Plus  -  versione 2.3.4
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.3.3 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.3.4 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -64,10 +64,8 @@ PRIMA VOLTA SU UN'AUTO (non ancora rootata)
    il programma lo fa prima da solo (sola lettura, in data\preflight).
    Se un blocco resta senza risposta il backup non risulta verificato e il
    registro dice quale: rifallo.
-   Se la MGU ha un bootloader che su altre auto ha rifiutato la modalita' debug
-   (014.009.005, 030.016.006, 036.010.043) il programma avvisa prima del flash.
-   Con la 030.016.006 l'avviso non esce sull'hardware 0000786B e 00005F31, dove
-   il flash ha aperto SSH.
+   Un backup fatto quando la codifica e' gia' cancellata (dopo un flash) non
+   risulta verificato e il ripristino non lo usa: serve quello fatto prima.
    "Correggi chiave" si usa SOLO se dopo "Flash + Apri SSH" la porta 22 si e'
    aperta ma l'accesso viene rifiutato: come primo flash la MGU rifiuta SSH.
    Nella cartella del backup c'e' anche il file CAFD_....ncd: e' la codifica
@@ -118,6 +116,11 @@ SE QUALCOSA NON VA
   partizione di sistema della MGU (/). Sotto circa 10 MB avvisa: lo Store ha
   bisogno di quello spazio e l'installazione puo' fermarsi (mgu-store #499).
 - "Chiave rifiutata": prova "Apri SSH", poi "Correggi chiave" (rifà il flash).
+- "the unit REJECTED debug-mode activation" (A0 FD = 01): il flash e' finito, ma
+  la MGU non apre SSH. Rifai tutto "Flash + Apri SSH", non solo "Apri SSH": su
+  una X3 del 2023 ha funzionato al secondo flash completo, con lo stesso
+  software (idrive7-8-ssh-root #105). E' una sola auto, la causa non e' nota.
+  Il flash cancella di nuovo la codifica: conta il backup fatto prima del primo.
 - La MGU e' rimasta sullo schermo blu di programmazione dopo un flash non
   riuscito: pagina 2 Accesso SSH > "Esci da programmazione" (non scrive nulla,
   chiude la programmazione e riavvia la MGU). Se dopo circa 30 secondi e'

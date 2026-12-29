@@ -801,7 +801,8 @@ namespace MguPlus.UI
             List<BackupInfo> backups = Backups();
             if (backups.Count > 0)
             {
-                BackupInfo b = backups[0];
+                // the backup a restore would use; without one, the newest
+                BackupInfo b = backups.Find(x => x.Verified) ?? backups[0];
                 _codingInfo.Text = L.T("backup del ", "backup of ") + b.Taken + " UTC, " + b.Blocks + L.T(" blocchi", " blocks")
                     + (b.Verified ? "" : L.T(" (NON verificato)", " (NOT verified)"));
                 _codingInfo.ForeColor = b.Verified ? Theme.Text : Theme.Warn;
@@ -1208,28 +1209,6 @@ namespace MguPlus.UI
                     + "Proceed anyway?"), true);
         }
 
-        /// <summary>Before the first flash: a bootloader already seen refusing the debug mode. True = go, false = cancel.</summary>
-        private bool BootloaderOkToProceed()
-        {
-            string? sw = _state?.Car?.Variant?.Software;
-            if (!Diag.RefusedBootloader(sw, _state?.Car?.Hardware))
-            {
-                return true;
-            }
-            return Ask(L.T("Bootloader a rischio", "Bootloader at risk"),
-                L.T("Questa MGU ha il bootloader " + sw + ".\n\n"
-                    + "Su altre auto con questa versione il flash è finito bene, ma la MGU ha rifiutato la modalità debug: "
-                    + "SSH non si è aperto e la codifica, cancellata dal flash, era da ripristinare. Gli abbinamenti Digital Key "
-                    + "si perdono comunque.\n\n"
-                    + "Non è certo: su alcune auto con 030.016.006 SSH si è aperto. Aggiornare l'I-Step non risolve e può peggiorare.\n\n"
-                    + "Procedere comunque?",
-                    "This MGU has bootloader " + sw + ".\n\n"
-                    + "On other cars with this version the flash completed, but the MGU refused the debug mode: SSH did not open "
-                    + "and the coding, erased by the flash, had to be restored. The Digital Key pairings are lost anyway.\n\n"
-                    + "It is not certain: on some cars with 030.016.006 SSH opened. Updating the I-Step does not fix it and can make it worse.\n\n"
-                    + "Proceed anyway?"), true);
-        }
-
         // ------------------------------------------------------------------ actions
 
         private void DoCheck()
@@ -1250,10 +1229,6 @@ namespace MguPlus.UI
                 return;
             }
             if (!BatteryOkToProceed("il flash", "the flash"))
-            {
-                return;
-            }
-            if (!BootloaderOkToProceed())
             {
                 return;
             }
@@ -1402,12 +1377,12 @@ namespace MguPlus.UI
                 return;
             }
             if (!Ask(L.T("Ripristino codifica (sperimentale)", "Coding restore (experimental)"),
-                L.T("Riscrive sulla MGU la codifica dell'ultimo backup di questo VIN, blocco per blocco, rileggendo "
+                L.T("Riscrive sulla MGU la codifica dell'ultimo backup verificato di questo VIN, blocco per blocco, rileggendo "
                     + "ogni blocco, poi la finalizza, abbina il VIN e la riavvia. Dopo il riavvio rilegge i blocchi e "
                     + "cancella gli errori della MGU. Si ferma al primo rifiuto senza ripetere la scrittura.\n\n"
                     + "È SPERIMENTALE: tieni a portata E-Sys e il file .ncd del backup. Nel caso peggiore la MGU resta senza "
                     + "codifica, come dopo il flash.\n\nContinuare?",
-                    "Writes the coding of the latest backup of this VIN back to the MGU, block by block, reading "
+                    "Writes the coding of the latest verified backup of this VIN back to the MGU, block by block, reading "
                     + "every block back, then finalizes it, pairs the VIN and restarts it. After the restart it reads the "
                     + "blocks back and clears the MGU's faults. It stops at the first refusal without repeating the write.\n\n"
                     + "It is EXPERIMENTAL: keep E-Sys and the backup's .ncd file at hand. In the worst case the MGU stays without "
