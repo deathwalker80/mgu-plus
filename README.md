@@ -1,4 +1,4 @@
-> **MGU Plus 2.0.0** - this copy is MGU Plus: a single-window Windows program
+> **MGU Plus** - this copy is MGU Plus: a single-window Windows program
 > (Italian / English) that does what the tool below does - debug flash, enrollment,
 > root SSH, persistence, coding backup and (experimental) restore - and also installs,
 > updates and removes [mgu-store](https://github.com/robertnisipeanu/mgu-store) over the

@@ -409,7 +409,7 @@ namespace MguPlus.Core
             return state;
         }
 
-        private void LogBattery()
+        private void LogBattery(string when = "")
         {
             if (_client == null)
             {
@@ -426,15 +426,15 @@ namespace MguPlus.Core
             }
             if (volts == null)
             {
-                L("Battery voltage: not readable now.");
+                L("Battery voltage" + when + ": not readable now.");
             }
             else if (volts < Diag.BatteryFlashMinV)
             {
-                L("WARNING: battery voltage " + V1(volts.Value) + " V (below " + V1(Diag.BatteryFlashMinV) + " V): connect a charger.");
+                L("WARNING: battery voltage" + when + ": " + V1(volts.Value) + " V (below " + V1(Diag.BatteryFlashMinV) + " V): connect a charger.");
             }
             else
             {
-                L("Battery voltage: " + V1(volts.Value) + " V.");
+                L("Battery voltage" + when + ": " + V1(volts.Value) + " V.");
             }
         }
 
@@ -1236,6 +1236,7 @@ namespace MguPlus.Core
                 return ExitError;
             }
             L("The cause is not known. Run the whole \"Flash + Open SSH\" again, not only \"Open SSH\": on one car the unit refused, then accepted after a complete new flash with the same software and bootloader, while repeating only the activation had not helped (idrive7-8-ssh-root #105). It is one car, not a certainty, and the flash clears the coding again: use the backup taken before the first flash. Keep a charger connected.");
+            L("The two battery readings above are the data the author of idrive7-8-ssh-root asks for (#105). When you report this refusal, send this log and say whether a charger was connected.");
             return ExitError;
         }
 
@@ -1438,6 +1439,7 @@ namespace MguPlus.Core
             RsaKeyPair pmoKey = RsaKeyPair.FromPemBytes(Assets.Raw(4), expectPkcs8: false);
             int? lastStatus = null;
             string challenge = "";
+            LogBattery(" (before the activation)");
             for (int cycle = 1; cycle < 6; cycle++)
             {
                 (challenge, _) = Enroll.ReadChallenge(_client!);
@@ -1472,6 +1474,7 @@ namespace MguPlus.Core
             _debugActivated = lastStatus == Enroll.RoutineStatusOk;
             if (!_debugActivated)
             {
+                LogBattery(" (after the refusal)");
                 L("Enrollment did NOT activate debug mode: the A0 FD routine returned status 0x" + (lastStatus ?? 0xFF).ToString("X2")
                     + " on every cycle (expected 0x00). The certificate itself was accepted, so this is not a key or certificate problem - the unit declined to turn debug mode on. SSH (port 22) stays closed until A0 FD returns 0x00.");
             }

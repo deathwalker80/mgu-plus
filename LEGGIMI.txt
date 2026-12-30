@@ -1,4 +1,4 @@
-﻿MGU Plus  -  versione 2.3.4
+﻿MGU Plus  -  versione 2.3.5
 ===========================
 
 Root SSH e App Store (mgu-store) sulle head unit BMW MGU iDrive 7, da un PC Windows.
@@ -9,7 +9,7 @@ provato dai suoi autori solo in emulatore. Usalo solo se sai cosa fai.
 
 DOVE SONO I FILE
 ----------------
-MGU Plus 2.3.4 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
+MGU Plus 2.3.5 è un solo file, MGU-Plus.exe: chiavi, certificati e immagini di
 flash sono dentro il programma. Log, backup della codifica, chiavi SSH di ogni
 auto, report di diagnostica e impostazioni stanno in
     %LOCALAPPDATA%\MGU-Plus\data
@@ -121,6 +121,8 @@ SE QUALCOSA NON VA
   una X3 del 2023 ha funzionato al secondo flash completo, con lo stesso
   software (idrive7-8-ssh-root #105). E' una sola auto, la causa non e' nota.
   Il flash cancella di nuovo la codifica: conta il backup fatto prima del primo.
+  Il registro riporta la tensione della batteria prima dell'attivazione e dopo
+  il rifiuto: per segnalarlo manda il registro e scrivi se c'era un caricabatterie.
 - La MGU e' rimasta sullo schermo blu di programmazione dopo un flash non
   riuscito: pagina 2 Accesso SSH > "Esci da programmazione" (non scrive nulla,
   chiude la programmazione e riavvia la MGU). Se dopo circa 30 secondi e'

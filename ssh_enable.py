@@ -190,8 +190,8 @@ class Tool:
         log('Status: debug/SSH-open state is', 'ON' if state.get('dtc_debug') else 'OFF (or not reported)' if state.get('dtcs') is None else 'OFF')
         return state
 
-    def _log_battery(self):
-        """Legge e scrive nel log la tensione batteria (sola lettura, non ferma nulla)."""
+    def _log_battery(self, when=''):
+        """Legge e scrive nel log la tensione batteria (sola lettura, non ferma nulla). when: ' (momento)'."""
         if self.client is None:
             return
         try:
@@ -199,11 +199,11 @@ class Tool:
         except (hsfz.HsfzError, hsfz.UdsReject, diag.DiagError, OSError):
             return
         if volts is None:
-            log('Battery voltage: not readable now.')
+            log('Battery voltage%s: not readable now.' % when)
         elif volts < diag.BATTERY_FLASH_MIN_V:
-            log('WARNING: battery voltage %.1f V (below %.1f V): connect a charger.' % (volts, diag.BATTERY_FLASH_MIN_V))
+            log('WARNING: battery voltage%s: %.1f V (below %.1f V): connect a charger.' % (when, volts, diag.BATTERY_FLASH_MIN_V))
         else:
-            log('Battery voltage: %.1f V.' % volts)
+            log('Battery voltage%s: %.1f V.' % (when, volts))
 
     def preflight(self):
         self.connect()
@@ -846,6 +846,7 @@ class Tool:
             log('Fix key was used: it takes the place of the certificate the unit needs to accept the debug mode, so the refusal is expected when SSH was never open on this unit. Run "Flash + Open SSH" instead: on two cars with the same refusal it worked at the first attempt (idrive7-8-ssh-root #14). It clears the coding again; restore it afterwards.')
             return EXIT_ERROR
         log('The cause is not known. Run the whole "Flash + Open SSH" again, not only "Open SSH": on one car the unit refused, then accepted after a complete new flash with the same software and bootloader, while repeating only the activation had not helped (idrive7-8-ssh-root #105). It is one car, not a certainty, and the flash clears the coding again: use the backup taken before the first flash. Keep a charger connected.')
+        log('The two battery readings above are the data the author of idrive7-8-ssh-root asks for (#105). When you report this refusal, send this log and say whether a charger was connected.')
         return EXIT_ERROR
 
     def _key_unreadable_finish(self, identity):
@@ -1026,6 +1027,7 @@ class Tool:
         enrollment_key = enroll.RsaKeyPair.from_pem_bytes(asset1, expect_pkcs8=True)
         pmo_key = enroll.RsaKeyPair.from_pem_bytes(self.assets.raw(4), expect_pkcs8=False)
         last_status = None
+        self._log_battery(' (before the activation)')
         for cycle in range(1, 6):
             challenge, payload, raw = enroll.read_challenge(self.client)
             certificate = enroll.build_certificate(challenge, enrollment_key, self.assets.raw(3), pmo_key)
@@ -1052,6 +1054,7 @@ class Tool:
         # report the real reason instead of claiming success.
         self._debug_activated = (last_status == enroll.ROUTINE_STATUS_OK)
         if not self._debug_activated:
+            self._log_battery(' (after the refusal)')
             log('Enrollment did NOT activate debug mode: the A0 FD routine returned status '
                 '0x%02X on every cycle (expected 0x00). The certificate itself was accepted, so '
                 'this is not a key or certificate problem - the unit declined to turn debug mode '
